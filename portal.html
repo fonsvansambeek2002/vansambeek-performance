@@ -1407,6 +1407,11 @@
         <div id="focusContent"></div>
       </section>
 
+      <section class="screen" id="screen-profiel">
+        <div class="sgn-bar" data-group="traject"></div>
+        <div id="profielContent"></div>
+      </section>
+
       <section class="screen" id="screen-video">
         <div class="sgn-bar" data-group="traject"></div>
         <button class="btn-accent fold-btn" id="vidOpenBtn" onclick="openFold(this, 'vidFormCard')">+ Video insturen</button>
@@ -1485,9 +1490,9 @@
   <script>
     const i18n = {
       nl: {
-        screenTitles: { home: 'Home', library: 'Off Court', media: 'Off Court', wedstrijden: 'Logboek', checkin: 'Logboek', belasting: 'Logboek', slaap: 'Logboek', highlights: 'Logboek', planning: 'Traject', video: 'Traject', agenda: 'Traject', scouting: 'Traject', focus: 'Traject', opdrachten: 'Off Court', klanten: 'Klanten' },
+        screenTitles: { home: 'Home', library: 'Off Court', media: 'Off Court', wedstrijden: 'Logboek', checkin: 'Logboek', belasting: 'Logboek', slaap: 'Logboek', highlights: 'Logboek', planning: 'Traject', video: 'Traject', agenda: 'Traject', scouting: 'Traject', focus: 'Traject', profiel: 'Traject', opdrachten: 'Off Court', klanten: 'Klanten' },
         navLogboek: 'Logboek',
-        sub: { belasting: 'Belasting', wedstrijden: 'Wedstrijd', slaap: 'Slaap', planning: 'Planning', focus: 'Focus', scouting: 'Scouting', video: 'Video', agenda: 'Agenda', ademhaling: 'Ademhaling', voeding: 'Voeding', fysiek: 'Fysiek', media: 'Luisteren', opdrachten: 'Opdrachten' },
+        sub: { belasting: 'Belasting', wedstrijden: 'Wedstrijd', slaap: 'Slaap', planning: 'Planning', focus: 'Focus', scouting: 'Scouting', video: 'Video', agenda: 'Agenda', profiel: 'Profiel', ademhaling: 'Ademhaling', voeding: 'Voeding', fysiek: 'Fysiek', media: 'Luisteren', opdrachten: 'Opdrachten' },
         planCalendarBtn: 'Kalender', planListBtn: 'Lijst', planUpcoming: 'Komende toernooien', planNoUpcoming: 'Nog geen toernooien gepland.',
         homeProgram: 'Programma', homeNextSession: 'Volgend gesprek', homeBook: 'Plan een gesprek', homeAgenda: 'Agenda',
         navReflectie: 'Reflectie',
@@ -1671,9 +1676,9 @@
         djMatchLabel: 'Wedstrijd',
       },
       en: {
-        screenTitles: { home: 'Home', library: 'Off Court', media: 'Off Court', wedstrijden: 'Log', checkin: 'Log', belasting: 'Log', slaap: 'Log', highlights: 'Log', planning: 'Journey', video: 'Journey', agenda: 'Journey', scouting: 'Journey', focus: 'Journey', opdrachten: 'Off Court', klanten: 'Clients' },
+        screenTitles: { home: 'Home', library: 'Off Court', media: 'Off Court', wedstrijden: 'Log', checkin: 'Log', belasting: 'Log', slaap: 'Log', highlights: 'Log', planning: 'Journey', video: 'Journey', agenda: 'Journey', scouting: 'Journey', focus: 'Journey', profiel: 'Journey', opdrachten: 'Off Court', klanten: 'Clients' },
         navLogboek: 'Log',
-        sub: { belasting: 'Load', wedstrijden: 'Match', slaap: 'Sleep', planning: 'Planning', focus: 'Focus', scouting: 'Scouting', video: 'Video', agenda: 'Calendar', ademhaling: 'Breathing', voeding: 'Nutrition', fysiek: 'Physical', media: 'Listen', opdrachten: 'Assignments' },
+        sub: { belasting: 'Load', wedstrijden: 'Match', slaap: 'Sleep', planning: 'Planning', focus: 'Focus', scouting: 'Scouting', video: 'Video', agenda: 'Calendar', profiel: 'Profile', ademhaling: 'Breathing', voeding: 'Nutrition', fysiek: 'Physical', media: 'Listen', opdrachten: 'Assignments' },
         planCalendarBtn: 'Calendar', planListBtn: 'List', planUpcoming: 'Upcoming tournaments', planNoUpcoming: 'No tournaments planned yet.',
         homeProgram: 'Program', homeNextSession: 'Next session', homeBook: 'Book a session', homeAgenda: 'Calendar',
         navReflectie: 'Reflect',
@@ -1914,6 +1919,9 @@
       if (document.getElementById('screen-focus').classList.contains('active')) {
         loadFocus('focusContent', currentUser.id);
       }
+      if (document.getElementById('screen-profiel').classList.contains('active')) {
+        pfRender('profielContent');
+      }
       if (document.getElementById('screen-video').classList.contains('active')) {
         loadVideoAnalyse();
       }
@@ -1963,7 +1971,7 @@
     // ── sub-navigation: one row of tabs per bottom-nav group ──
     const SUBNAV = {
       logboek:  [{ s: 'belasting' }, { s: 'wedstrijden' }, { s: 'slaap' }],
-      traject:  [{ s: 'planning' }, { s: 'focus' }, { s: 'scouting' }, { s: 'video' }, { s: 'agenda' }],
+      traject:  [{ s: 'planning' }, { s: 'focus' }, { s: 'profiel' }, { s: 'scouting' }, { s: 'video' }, { s: 'agenda' }],
       offcourt: [{ s: 'library', cat: 'ademhaling' }, { s: 'library', cat: 'voeding' }, { s: 'library', cat: 'fysiek' }, { s: 'media' }, { s: 'opdrachten' }],
     };
     let libraryCategory = 'ademhaling';
@@ -2118,6 +2126,9 @@
       }
       if (name === 'focus') {
         loadFocus('focusContent', currentUser.id);
+      }
+      if (name === 'profiel') {
+        loadProfiel('profielContent', currentUser.id);
       }
       if (name === 'agenda') {
         loadAgenda('agendaContent');
@@ -4607,6 +4618,545 @@
     function fysiekTab(id) { fysiekSubTab('prog', id); }
     function klFysiekTab(id) { fysiekTab(id); }
 
+    // ── PROFIEL: tennis personality profile ───────────────
+    // Big Five: the 50 IPIP Big-Five factor markers (Goldberg, 1992; ipip.ori.org, public domain).
+    // English items are the IPIP originals; the Dutch is Vansambeek Performance's own translation (not separately validated).
+    // Tennis scales: Vansambeek Performance's own items. Reflection tool, not a validated psychological measurement.
+
+    const PF_VERSION = 'vsp-pt-1';
+
+    const pfScales = [
+      { id: 'E', kind: 'b5', color: '#f59e0b', n: ['Extraversie', 'Extraversion'], poles: [['Ingetogen', 'Reserved'], ['Expressief', 'Expressive']] },
+      { id: 'A', kind: 'b5', color: '#22d3ee', n: ['Vriendelijkheid', 'Agreeableness'], poles: [['Direct', 'Direct'], ['Meegaand', 'Accommodating']] },
+      { id: 'C', kind: 'b5', color: '#C8F135', n: ['Consciëntieusheid', 'Conscientiousness'], poles: [['Flexibel', 'Flexible'], ['Gedisciplineerd', 'Disciplined']] },
+      { id: 'S', kind: 'b5', color: '#3b82f6', n: ['Emotionele stabiliteit', 'Emotional stability'], poles: [['Gevoelig', 'Sensitive'], ['Stabiel', 'Steady']] },
+      { id: 'O', kind: 'b5', color: '#a855f7', n: ['Openheid', 'Openness'], poles: [['Praktisch', 'Practical'], ['Nieuwsgierig', 'Curious']] },
+      { id: 'bp', kind: 'tn', color: '#ef4444', n: ['Big points', 'Big points'] },
+      { id: 'rs', kind: 'tn', color: '#22d3ee', n: ['Reset tussen punten', 'Reset between points'] },
+      { id: 'cp', kind: 'tn', color: '#f59e0b', n: ['Vechtlust', 'Compete'] },
+      { id: 'ad', kind: 'tn', color: '#a855f7', n: ['Tactisch aanpassen', 'Tactical adaptability'] },
+      { id: 'ec', kind: 'tn', color: '#3b82f6', n: ['Emotiecontrole', 'Emotional control'] },
+      { id: 'pr', kind: 'tn', color: '#C8F135', n: ['Voorbereiding', 'Preparation'] },
+    ];
+
+    // r: reverse-keyed (agreeing counts as low on the scale)
+    const pfItems = [
+      // Extraversion
+      { s: 'E', t: ['Ik ben de gangmaker in een groep.', 'Am the life of the party.'] },
+      { s: 'E', r: 1, t: ['Ik zeg niet zoveel.', 'Don\'t talk a lot.'] },
+      { s: 'E', t: ['Tussen andere mensen voel ik me op mijn gemak.', 'Feel comfortable around people.'] },
+      { s: 'E', r: 1, t: ['Ik houd me liever op de achtergrond.', 'Keep in the background.'] },
+      { s: 'E', t: ['Ik ben degene die een gesprek begint.', 'Start conversations.'] },
+      { s: 'E', r: 1, t: ['Ik heb weinig te vertellen.', 'Have little to say.'] },
+      { s: 'E', t: ['Op een feest praat ik met veel verschillende mensen.', 'Talk to a lot of different people at parties.'] },
+      { s: 'E', r: 1, t: ['Ik trek niet graag de aandacht naar me toe.', 'Don\'t like to draw attention to myself.'] },
+      { s: 'E', t: ['Ik vind het prima om in het middelpunt van de belangstelling te staan.', 'Don\'t mind being the center of attention.'] },
+      { s: 'E', r: 1, t: ['Bij onbekenden ben ik stil.', 'Am quiet around strangers.'] },
+      // Agreeableness
+      { s: 'A', r: 1, t: ['Wat anderen overkomt, raakt me weinig.', 'Feel little concern for others.'] },
+      { s: 'A', t: ['Ik ben nieuwsgierig naar mensen.', 'Am interested in people.'] },
+      { s: 'A', r: 1, t: ['Ik zeg dingen die anderen kwetsen.', 'Insult people.'] },
+      { s: 'A', t: ['Ik kan meeleven met hoe anderen zich voelen.', 'Sympathize with others\' feelings.'] },
+      { s: 'A', r: 1, t: ['De problemen van anderen boeien me niet.', 'Am not interested in other people\'s problems.'] },
+      { s: 'A', t: ['Ik ben zachtaardig.', 'Have a soft heart.'] },
+      { s: 'A', r: 1, t: ['Andere mensen interesseren me eigenlijk niet zo.', 'Am not really interested in others.'] },
+      { s: 'A', t: ['Ik maak tijd voor anderen.', 'Take time out for others.'] },
+      { s: 'A', t: ['Ik voel wat anderen voelen.', 'Feel others\' emotions.'] },
+      { s: 'A', t: ['Ik zorg ervoor dat mensen zich bij mij op hun gemak voelen.', 'Make people feel at ease.'] },
+      // Conscientiousness
+      { s: 'C', t: ['Ik ben altijd voorbereid.', 'Am always prepared.'] },
+      { s: 'C', r: 1, t: ['Mijn spullen laat ik overal liggen.', 'Leave my belongings around.'] },
+      { s: 'C', t: ['Ik let op details.', 'Pay attention to details.'] },
+      { s: 'C', r: 1, t: ['Ik maak er vaak een rommeltje van.', 'Make a mess of things.'] },
+      { s: 'C', t: ['Klusjes doe ik meteen.', 'Get chores done right away.'] },
+      { s: 'C', r: 1, t: ['Ik vergeet vaak dingen terug te leggen waar ze horen.', 'Often forget to put things back in their proper place.'] },
+      { s: 'C', t: ['Ik houd van orde.', 'Like order.'] },
+      { s: 'C', r: 1, t: ['Ik ontloop mijn verplichtingen.', 'Shirk my duties.'] },
+      { s: 'C', t: ['Ik houd me aan een planning.', 'Follow a schedule.'] },
+      { s: 'C', t: ['Ik ben veeleisend in wat ik doe.', 'Am exacting in my work.'] },
+      // Emotional stability (IPIP neuroticism items; stress items are reverse-keyed here)
+      { s: 'S', r: 1, t: ['Ik raak snel gestrest.', 'Get stressed out easily.'] },
+      { s: 'S', t: ['Meestal ben ik ontspannen.', 'Am relaxed most of the time.'] },
+      { s: 'S', r: 1, t: ['Ik maak me zorgen over dingen.', 'Worry about things.'] },
+      { s: 'S', t: ['Ik voel me zelden somber.', 'Seldom feel blue.'] },
+      { s: 'S', r: 1, t: ['Ik ben snel van mijn stuk gebracht.', 'Am easily disturbed.'] },
+      { s: 'S', r: 1, t: ['Ik raak snel overstuur.', 'Get upset easily.'] },
+      { s: 'S', r: 1, t: ['Mijn stemming verandert vaak.', 'Change my mood a lot.'] },
+      { s: 'S', r: 1, t: ['Ik heb regelmatig stemmingswisselingen.', 'Have frequent mood swings.'] },
+      { s: 'S', r: 1, t: ['Ik ben snel geïrriteerd.', 'Get irritated easily.'] },
+      { s: 'S', r: 1, t: ['Ik voel me vaak somber.', 'Often feel blue.'] },
+      // Openness / intellect
+      { s: 'O', t: ['Ik heb een rijke woordenschat.', 'Have a rich vocabulary.'] },
+      { s: 'O', r: 1, t: ['Abstracte ideeën vind ik moeilijk te begrijpen.', 'Have difficulty understanding abstract ideas.'] },
+      { s: 'O', t: ['Ik heb een levendige fantasie.', 'Have a vivid imagination.'] },
+      { s: 'O', r: 1, t: ['Abstracte ideeën interesseren me niet.', 'Am not interested in abstract ideas.'] },
+      { s: 'O', t: ['Ik heb uitstekende ideeën.', 'Have excellent ideas.'] },
+      { s: 'O', r: 1, t: ['Mijn verbeelding is niet zo sterk.', 'Do not have a good imagination.'] },
+      { s: 'O', t: ['Ik begrijp dingen snel.', 'Am quick to understand things.'] },
+      { s: 'O', t: ['Ik gebruik moeilijke woorden.', 'Use difficult words.'] },
+      { s: 'O', t: ['Ik neem de tijd om over dingen na te denken.', 'Spend time reflecting on things.'] },
+      { s: 'O', t: ['Ik zit vol ideeën.', 'Am full of ideas.'] },
+      // Big points
+      { s: 'bp', t: ['Op break- en setpunten blijf ik mijn eigen spel spelen.', 'On break and set points I keep playing my own game.'] },
+      { s: 'bp', t: ['Bij een belangrijk punt word ik scherper in plaats van voorzichtiger.', 'On a big point I get sharper rather than more careful.'] },
+      { s: 'bp', r: 1, t: ['Als ik uitserveer voor een set of de wedstrijd, verkramp ik.', 'When I serve for a set or the match, I tighten up.'] },
+      { s: 'bp', t: ['Ik kijk uit naar de spannende momenten in een wedstrijd.', 'I look forward to the tense moments in a match.'] },
+      // Reset between points
+      { s: 'rs', t: ['Na een dubbele fout of makkelijke misser ben ik binnen een paar seconden bij het volgende punt.', 'After a double fault or an easy miss I am on to the next point within seconds.'] },
+      { s: 'rs', t: ['Tussen de punten gebruik ik een vaste routine.', 'I use a fixed routine between points.'] },
+      { s: 'rs', r: 1, t: ['Een fout van een paar punten geleden speelt nog mee in mijn hoofd.', 'A mistake from a few points ago is still on my mind.'] },
+      { s: 'rs', t: ['Een verloren game of set laat ik los bij de wissel.', 'I let go of a lost game or set at the changeover.'] },
+      // Compete
+      { s: 'cp', t: ['Ook bij een grote achterstand vecht ik om elk punt.', 'Even when far behind, I fight for every point.'] },
+      { s: 'cp', t: ['Ik haal ballen op die al verloren lijken.', 'I chase down balls that already look lost.'] },
+      { s: 'cp', t: ['Hoe langer en zwaarder de wedstrijd, hoe meer energie ik krijg.', 'The longer and tougher the match, the more energy I get.'] },
+      { s: 'cp', r: 1, t: ['Als het duidelijk niet mijn dag is, neem ik gas terug.', 'When it is clearly not my day, I ease off.'] },
+      // Tactical adaptability
+      { s: 'ad', t: ['Als mijn plan niet werkt, bedenk ik tijdens de wedstrijd zelf een ander plan.', 'When my plan is not working, I come up with a new one during the match.'] },
+      { s: 'ad', t: ['Ik zie snel met welke patronen mijn tegenstander punten wint.', 'I quickly see which patterns win my opponent points.'] },
+      { s: 'ad', t: ['Ik kan bewust van tempo, spin of positie wisselen als dat nodig is.', 'I can deliberately change pace, spin or court position when needed.'] },
+      { s: 'ad', r: 1, t: ['Als het niet loopt, blijf ik hetzelfde doen en hoop ik dat het keert.', 'When things go wrong, I keep doing the same and hope it turns.'] },
+      // Emotional control
+      { s: 'ec', t: ['Aan mijn lichaamstaal ziet mijn tegenstander niet dat ik het moeilijk heb.', 'My body language does not show my opponent that I am struggling.'] },
+      { s: 'ec', t: ['Bij twijfelachtige calls of pech blijf ik kalm.', 'I stay calm with doubtful calls or bad luck.'] },
+      { s: 'ec', r: 1, t: ['Mijn frustratie is te zien of te horen: met mijn racket, stem of houding.', 'My frustration shows: through my racket, voice or posture.'] },
+      { s: 'ec', t: ['Ik kan emotie gebruiken om me op te laden zonder de controle te verliezen.', 'I can use emotion to fire myself up without losing control.'] },
+      // Preparation
+      { s: 'pr', t: ['Op wedstrijddagen heb ik een vaste voorbereiding: eten, warming-up en plan.', 'On match days I have a fixed preparation: food, warm-up and plan.'] },
+      { s: 'pr', t: ['Ik ga een wedstrijd in met een duidelijk tactisch plan.', 'I go into a match with a clear tactical plan.'] },
+      { s: 'pr', t: ['Ik bereid me voor op mijn tegenstander.', 'I prepare for my opponent.'] },
+      { s: 'pr', r: 1, t: ['Hoe ik me voorbereid, hangt meestal af van hoe ik me die dag voel.', 'How I prepare usually depends on how I feel that day.'] },
+    ].map((it, i) => ({ ...it, id: 'q' + (i + 1) }));
+
+    // Interleave scales so consecutive items come from different scales.
+    const pfOrder = (() => {
+      const by = pfScales.map(s => pfItems.filter(i => i.s === s.id));
+      const out = [];
+      for (let k = 0; k < 10; k++) by.forEach(l => { if (l[k]) out.push(l[k]); });
+      return out;
+    })();
+
+    const pfAnswerLabels = [
+      ['Helemaal oneens', 'Strongly disagree'], ['Oneens', 'Disagree'], ['Neutraal', 'Neutral'], ['Eens', 'Agree'], ['Helemaal eens', 'Strongly agree'],
+    ];
+
+    // Result copy. Big Five: low / mid / high. Tennis: work / dev / strong.
+    const pfText = {
+      E: {
+        what: ['Hoeveel energie je haalt uit mensen, publiek en interactie, en hoe zichtbaar je bent op en naast de baan.', 'How much energy you draw from people, crowds and interaction, and how visible you are on and off court.'],
+        low: ['Je haalt je energie vooral uit jezelf. Op de baan speel je vaak in je eigen bubbel en heb je weinig aan publiek of aanmoediging. Dat is een kracht in rumoerige omgevingen, maar let op dat je jezelf op tijd oplaadt: een vast intern ritueel (vuistje, kort woord) werkt voor jou beter dan naar buiten gericht gedrag.', 'You draw energy mainly from within. On court you often play in your own bubble and get little from crowds or encouragement. That is a strength in noisy settings, but make sure you charge yourself up in time: a fixed internal ritual (a fist, a short word) works better for you than outward behaviour.'],
+        mid: ['Je kunt zowel naar binnen gericht spelen als energie uit je omgeving halen. Weet welke van de twee je in een wedstrijd nodig hebt: als je vlak speelt, zoek je de energie; als je te druk bent, keer je naar binnen.', 'You can play inward-focused as well as draw energy from your surroundings. Know which one you need in a match: when you are flat, seek energy; when you are overhyped, turn inward.'],
+        high: ['Je laadt op van interactie, publiek en uitgesproken momenten. Gebruik dat bewust: een ‘come on’ op het juiste moment kan een wedstrijd kantelen. De valkuil is dat je energie afhankelijk wordt van de omgeving, of dat je op een stille baan vlak wordt. Plan hoe je jezelf activeert als er niemand kijkt.', 'You charge up from interaction, crowds and outspoken moments. Use that deliberately: a ‘come on’ at the right moment can turn a match. The trap is that your energy becomes dependent on the environment, or that you go flat on a quiet court. Plan how you activate yourself when nobody is watching.'] },
+      A: {
+        what: ['Hoe je je verhoudt tot anderen: samenwerking, inlevingsvermogen en hoe je met conflicten omgaat.', 'How you relate to others: cooperation, empathy and how you handle conflict.'],
+        low: ['Je bent direct en zakelijk. In een individuele sport als tennis is dat vaak een voordeel: je gunt je tegenstander niets en laat je niet afleiden door sympathie. Let in je team (coach, ouders, fysio) wel op hoe je feedback geeft en ontvangt.', 'You are direct and businesslike. In an individual sport like tennis that is often an advantage: you give your opponent nothing and are not distracted by sympathy. Within your team (coach, parents, physio), pay attention to how you give and receive feedback.'],
+        mid: ['Je combineert inlevingsvermogen met de nodige scherpte. Je kunt prettig samenwerken, maar ook zakelijk zijn als de wedstrijd begint.', 'You combine empathy with the necessary edge. You work well with people, yet can switch to business when the match starts.'],
+        high: ['Je bent sociaal, behulpzaam en houdt rekening met anderen. Prachtige eigenschap, maar op de baan kan het je killer-instinct afremmen: je voelt mee met een geblesseerde of emotionele tegenstander, of je gaat een conflict over een call uit de weg. Leer het onderscheid te maken tussen wie je bent naast de baan en wie je bent tussen de lijnen.', 'You are social, helpful and considerate. A great quality, but on court it can soften your killer instinct: you empathise with an injured or emotional opponent, or avoid a dispute over a call. Learn to separate who you are off court from who you are between the lines.'] },
+      C: {
+        what: ['Hoe gestructureerd, gedisciplineerd en zorgvuldig je bent in training, planning en voorbereiding.', 'How structured, disciplined and thorough you are in training, planning and preparation.'],
+        low: ['Je bent flexibel en spontaan, maar structuur komt niet vanzelf. Op hoog niveau maakt juist de saaie consistentie het verschil: prehab, slaap, voeding, logboek. Werk met vaste momenten en externe structuur (het weekschema in deze portal, afspraken met je coach) in plaats van op motivatie te vertrouwen.', 'You are flexible and spontaneous, but structure does not come naturally. At the top level it is exactly the boring consistency that makes the difference: prehab, sleep, nutrition, logging. Work with fixed moments and external structure (the weekly plan in this portal, agreements with your coach) rather than relying on motivation.'],
+        mid: ['Je hebt een goede basis van discipline en kunt ook improviseren. Kies de twee of drie gewoontes die voor jou het meeste opleveren en maak die niet-onderhandelbaar.', 'You have a solid base of discipline and can also improvise. Pick the two or three habits that pay off most for you and make them non-negotiable.'],
+        high: ['Je bent gedisciplineerd, georganiseerd en grondig. Dat is de motor van langetermijnontwikkeling. De valkuil: perfectionisme en rigiditeit. Een wedstrijd verloopt zelden volgens plan; oefen bewust met loslaten en accepteren dat ‘goed genoeg’ op een slechte dag ook winnen kan zijn.', 'You are disciplined, organised and thorough. That is the engine of long-term development. The trap: perfectionism and rigidity. A match rarely goes to plan; deliberately practise letting go and accepting that ‘good enough’ on a bad day can still win.'] },
+      S: {
+        what: ['Hoe rustig en stabiel je blijft bij spanning, tegenslag en wisselende omstandigheden.', 'How calm and steady you stay under tension, setbacks and changing circumstances.'],
+        low: ['Je voelt veel, en dat is geen zwakte: het betekent dat het je raakt. Het vraagt wel om vaardigheden om je spanning te reguleren. Investeer in ademhalingstechnieken, een vaste routine tussen de punten en een duidelijk plan voor momenten waarop het tegenzit. Dit is trainbaar en bij jou levert het veel op.', 'You feel a lot, and that is not a weakness: it means it matters to you. It does call for skills to regulate tension. Invest in breathing techniques, a fixed routine between points and a clear plan for when things go against you. This is trainable, and for you it pays off a lot.'],
+        mid: ['Meestal blijf je stabiel, maar onder hoge druk of vermoeidheid kan je emotie oplopen. Weet wat jouw triggers zijn (calls, eigen fouten, een tegenstander die naar je toe praat) en heb voor elk een reactie klaar.', 'You usually stay steady, but under high pressure or fatigue your emotions can rise. Know your triggers (calls, your own errors, an opponent who talks at you) and have a response ready for each.'],
+        high: ['Je bent emotioneel stabiel en laat je weinig uit het veld slaan. Een groot voordeel in lange wedstrijden en moeilijke omstandigheden. Let op dat rust geen gebrek aan activatie wordt: soms moet je jezelf juist opladen om scherp te zijn.', 'You are emotionally steady and rarely thrown off balance. A big advantage in long matches and difficult conditions. Make sure calm does not turn into under-activation: sometimes you need to fire yourself up to be sharp.'] },
+      O: {
+        what: ['Hoe nieuwsgierig je bent naar nieuwe ideeën, technieken en manieren van spelen.', 'How curious you are about new ideas, techniques and ways of playing.'],
+        low: ['Je bent praktisch en houdt van wat werkt. Dat geeft rust en consistentie in je spel. Als iets nieuws geleerd moet worden, helpt het als het doel en het nut concreet zijn: laat zien wat het oplevert in punten.', 'You are practical and stick with what works. That brings calm and consistency to your game. When something new has to be learned, it helps if the goal and benefit are concrete: show what it delivers in points.'],
+        mid: ['Je staat open voor nieuwe dingen zonder je basis los te laten. Een goede balans voor ontwikkeling.', 'You are open to new things without abandoning your foundation. A good balance for development.'],
+        high: ['Je bent nieuwsgierig, creatief en denkt graag na over het spel. Je pakt nieuwe technieken en tactieken snel op en kunt variëren. De valkuil: te veel tegelijk willen veranderen of te veel nadenken tijdens een punt. Kies per periode één ontwikkelpunt en speel in wedstrijden vanuit gevoel.', 'You are curious, creative and like to think about the game. You pick up new techniques and tactics quickly and can vary. The trap: changing too much at once, or overthinking during a point. Choose one development point per period and play matches from feel.'] },
+      bp: {
+        what: ['Hoe je presteert op de punten die er het meest toe doen: break-, set- en matchpunten.', 'How you perform on the points that matter most: break, set and match points.'],
+        work: ['Op de belangrijkste punten word je voorzichtiger of verkramp je. Dat is heel gebruikelijk en goed trainbaar. Bepaal vooraf een vast ‘big point plan’ (bijvoorbeeld: eerste service hoog percentage naar het lichaam, dan de forehand nemen) zodat je hoofd op een taak zit in plaats van op de uitkomst.', 'On the biggest points you become more careful or tighten up. That is very common and highly trainable. Decide in advance on a fixed ‘big point plan’ (for example: high-percentage first serve to the body, then take the forehand) so your mind is on a task rather than on the outcome.'],
+        dev: ['Je kunt belangrijke punten aan, maar niet altijd. Analyseer in je wedstrijdreflectie hoe je de laatste vijf break- of setpunten speelde: was je actief of afwachtend? Daar zit je volgende stap.', 'You can handle big points, but not consistently. In your match reflections, analyse how you played your last five break or set points: proactive or passive? That is where your next step lies.'],
+        strong: ['Je groeit op de grote momenten. Houd vast wat werkt en zet het bewust in: deze kracht wordt waardevoller naarmate het niveau stijgt.', 'You grow on the big moments. Keep doing what works and use it deliberately: this strength becomes more valuable as the level rises.'],
+        go: 'focus' },
+      rs: {
+        what: ['Hoe snel je na een fout of verloren punt volledig terug bent voor het volgende punt.', 'How quickly you are fully back for the next point after a mistake or lost point.'],
+        work: ['Fouten blijven bij je hangen en kosten je de punten erna. Bouw een vaste routine tussen de punten met vier fases: reageren (kort), herstellen (ademhaling, snaren), voorbereiden (plan voor het volgende punt), uitvoeren. Train hem in elke trainingssessie, niet alleen in wedstrijden.', 'Mistakes stay with you and cost you the points that follow. Build a fixed routine between points with four phases: respond (briefly), recover (breathing, strings), prepare (plan for the next point), execute. Train it in every practice session, not just in matches.'],
+        dev: ['Je reset meestal goed, maar onder vermoeidheid of druk loopt het uit. Maak je routine korter en vaster, zodat hij ook werkt als je moe bent.', 'You usually reset well, but under fatigue or pressure it slips. Make your routine shorter and more fixed so it still works when you are tired.'],
+        strong: ['Je laat fouten snel los en speelt elk punt opnieuw. Dat is een van de belangrijkste mentale vaardigheden op tourniveau.', 'You let go of mistakes quickly and play every point fresh. That is one of the most important mental skills at tour level.'],
+        go: 'ademhaling' },
+      cp: {
+        what: ['Hoe hard je blijft vechten, ongeacht de stand, de omstandigheden of je eigen niveau van die dag.', 'How hard you keep fighting regardless of the score, the conditions or your own level that day.'],
+        work: ['Als het niet loopt, zakt je inzet. Op hoog niveau winnen spelers veel wedstrijden op dagen dat ze slecht spelen. Spreek met jezelf af dat je inzet nooit ter discussie staat, en meet het: lopen naar elke bal, tot het einde.', 'When things go wrong, your effort drops. At a high level, players win many matches on days they play badly. Agree with yourself that effort is never up for debate, and measure it: chasing every ball, until the end.'],
+        dev: ['Je bent een vechter, maar niet in elke situatie. Kijk wanneer je inzet zakt (achterstand, slechte omstandigheden, zwakkere tegenstander) en maak daar een concreet focuspunt van.', 'You are a fighter, but not in every situation. Notice when your effort drops (trailing, poor conditions, weaker opponent) and turn that into a concrete focus point.'],
+        strong: ['Je bent een echte competitor: tegenstanders moeten elk punt verdienen. Zorg wel voor slim energiemanagement, zodat je vechtlust ook in de derde set nog voorhanden is.', 'You are a true competitor: opponents have to earn every point. Do manage your energy smartly, so your fight is still there in the third set.'],
+        go: 'fysiek' },
+      ad: {
+        what: ['Hoe goed je tijdens een wedstrijd zelf ziet wat er gebeurt en je spel aanpast.', 'How well you read what is happening during a match and adjust your game yourself.'],
+        work: ['Als je plan A niet werkt, blijf je het herhalen. Ga elke wedstrijd in met een plan A én een plan B, en gebruik de wissels om te checken: wat levert punten op, wat kost punten? Scout je tegenstanders vooraf in het tabblad Scouting.', 'When plan A is not working, you keep repeating it. Go into every match with a plan A and a plan B, and use changeovers to check: what wins points, what loses points? Scout your opponents in advance in the Scouting tab.'],
+        dev: ['Je ziet wat er gebeurt, maar het omzetten naar een aanpassing kost tijd. Oefen in trainingssets met een opdracht om halverwege bewust van plan te wisselen.', 'You see what is happening, but turning it into an adjustment takes time. Practise in training sets with the task of deliberately switching plans halfway.'],
+        strong: ['Je bent een slimme speler die wedstrijden kan lezen en kantelen. Blijf je spelersarsenaal (slice, tempowisseling, netaanvallen) uitbreiden zodat je meer opties hebt.', 'You are a smart player who can read and turn matches. Keep expanding your toolbox (slice, pace changes, net attacks) so you have more options.'],
+        go: 'scouting' },
+      ec: {
+        what: ['Hoe je emoties en lichaamstaal onder controle houdt, en of je emotie als brandstof kunt gebruiken.', 'How you keep emotions and body language under control, and whether you can use emotion as fuel.'],
+        work: ['Je emoties zijn zichtbaar en dat geeft je tegenstander informatie en vertrouwen. Train ‘acting’: dezelfde lichaamstaal na elk punt, of het nu goed of slecht ging. Schouders terug, blik naar je snaren, rustig naar de baseline.', 'Your emotions are visible, which gives your opponent information and confidence. Train ‘acting’: the same body language after every point, good or bad. Shoulders back, eyes on your strings, calm walk to the baseline.'],
+        dev: ['Meestal heb je jezelf onder controle, maar soms ontsnapt er iets. Weet wat je triggers zijn en spreek een korte reset-actie af, zoals een vaste ademhaling of een handeling met je racket.', 'You are usually in control, but sometimes something slips out. Know your triggers and agree on a short reset action, such as a fixed breath or a racket ritual.'],
+        strong: ['Je straalt controle uit en kunt emotie inzetten zonder dat het je spel ontregelt. Tegenstanders lezen weinig van je af.', 'You project control and can use emotion without it disrupting your game. Opponents read little from you.'],
+        go: 'ademhaling' },
+      pr: {
+        what: ['Hoe professioneel en consistent je je voorbereidt op trainingen en wedstrijden.', 'How professional and consistent your preparation for practice and matches is.'],
+        work: ['Je voorbereiding hangt af van je gevoel van die dag. Dat maakt je prestaties wisselvallig. Leg een vaste wedstrijddag-routine vast (eten, warming-up, tactisch plan, mentaal moment) en volg hem ook als je je goed voelt.', 'Your preparation depends on how you feel that day, which makes your performances inconsistent. Write down a fixed match-day routine (food, warm-up, tactical plan, mental moment) and follow it even when you feel good.'],
+        dev: ['Je bereidt je voor, maar niet altijd volledig. Maak een checklist voor wedstrijddagen en evalueer na elke wedstrijd wat je wel en niet hebt gedaan.', 'You prepare, but not always fully. Create a match-day checklist and review after every match what you did and did not do.'],
+        strong: ['Je bereidt je voor als een prof. Dat geeft rust en vertrouwen, en zorgt dat je weinig wedstrijden weggeeft door slordigheid.', 'You prepare like a pro. That brings calm and confidence, and means you give away few matches through carelessness.'],
+        go: 'planning' },
+    };
+
+    const pfGoLabels = {
+      focus: ['Zet een focuspunt', 'Add a focus point'],
+      ademhaling: ['Naar Ademhaling', 'Go to Breathing'],
+      fysiek: ['Naar Fysiek', 'Go to Physical'],
+      scouting: ['Naar Scouting', 'Go to Scouting'],
+      planning: ['Naar Planning', 'Go to Planning'],
+    };
+
+    const pfState = {};
+
+    function pfL() { return lang === 'en' ? 1 : 0; }
+
+    function pfDraftGet() {
+      try { return JSON.parse(localStorage.getItem('vsp-profiel-draft') || '{}'); } catch (e) { return {}; }
+    }
+    function pfDraftSet(a) {
+      try { localStorage.setItem('vsp-profiel-draft', JSON.stringify(a)); } catch (e) {}
+    }
+    function pfPendingGet() {
+      try { return JSON.parse(localStorage.getItem('vsp-profiel-pending') || 'null'); } catch (e) { return null; }
+    }
+    function pfPendingSet(v) {
+      try { if (v) localStorage.setItem('vsp-profiel-pending', JSON.stringify(v)); else localStorage.removeItem('vsp-profiel-pending'); } catch (e) {}
+    }
+
+    function pfScore(answers) {
+      const scores = {};
+      pfScales.forEach((s) => {
+        const items = pfItems.filter(i => i.s === s.id);
+        const vals = items.map(i => { const v = answers[i.id]; return i.r ? 6 - v : v; });
+        scores[s.id] = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length * 100) / 100;
+      });
+      return scores;
+    }
+
+    function pfBand(scale, v) {
+      if (scale.kind === 'b5') return v < 2.6 ? 'low' : v > 3.4 ? 'high' : 'mid';
+      return v < 3 ? 'work' : v < 4 ? 'dev' : 'strong';
+    }
+
+    function pfBandLabel(scale, band) {
+      const L = pfL();
+      const map = {
+        low: ['Laag', 'Low'], mid: ['Midden', 'Middle'], high: ['Hoog', 'High'],
+        work: ['Aandachtspunt', 'Work-on'], dev: ['In ontwikkeling', 'Developing'], strong: ['Sterk', 'Strength'],
+      };
+      return map[band][L];
+    }
+
+    function pfBandColor(band) {
+      return { work: '#ef4444', dev: '#f59e0b', strong: '#C8F135', low: '#888', mid: '#888', high: '#888' }[band];
+    }
+
+    // Radar chart. values: {id: 1..5}; prev: optional earlier values (dashed).
+    function pfRadar(scales, values, prev, color) {
+      const L = pfL();
+      const n = scales.length, cx = 160, cy = 150, R = 105;
+      const pt = (i, v) => {
+        const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+        const r = (Math.max(1, Math.min(5, v)) - 1) / 4 * R;
+        return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+      };
+      const ring = (lvl) => scales.map((_, i) => pt(i, lvl).join(',')).join(' ');
+      const poly = (vals) => scales.map((s, i) => pt(i, vals[s.id]).join(',')).join(' ');
+      let svg = `<svg viewBox="-75 0 470 300" style="width:100%;max-width:440px;display:block;margin:0 auto;" role="img" aria-label="${L ? 'Profile chart' : 'Profielgrafiek'}">`;
+      [2, 3, 4, 5].forEach(l => { svg += `<polygon points="${ring(l)}" fill="none" stroke="#222" stroke-width="1"/>`; });
+      scales.forEach((s, i) => {
+        const [x, y] = pt(i, 5);
+        svg += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#222" stroke-width="1"/>`;
+        const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+        const lx = cx + (R + 18) * Math.cos(a), ly = cy + (R + 18) * Math.sin(a);
+        const anchor = Math.abs(Math.cos(a)) < 0.2 ? 'middle' : Math.cos(a) > 0 ? 'start' : 'end';
+        svg += `<text x="${lx}" y="${ly + 4}" text-anchor="${anchor}" font-size="10.5" font-family="Inter,sans-serif" font-weight="600" fill="#AAA">${escapeHtml(s.n[L])}</text>`;
+      });
+      if (prev) svg += `<polygon points="${poly(prev)}" fill="none" stroke="#666" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+      svg += `<polygon points="${poly(values)}" fill="${color}2e" stroke="${color}" stroke-width="2"/>`;
+      scales.forEach((s, i) => { const [x, y] = pt(i, values[s.id]); svg += `<circle cx="${x}" cy="${y}" r="3" fill="${color}"/>`; });
+      return svg + `</svg>`;
+    }
+
+    async function loadProfiel(cid, userId, coachView) {
+      const el = document.getElementById(cid);
+      if (!el) return;
+      const st = pfState[cid] = { userId, coachView: !!coachView, mode: 'result', page: 0, results: [], missingTable: false };
+      el.innerHTML = `<div class="empty-state">${i18n[lang].loading}</div>`;
+
+      // Upload a result that was saved offline earlier (e.g. before the table existed).
+      const pending = !coachView && pfPendingGet();
+      if (pending && pending.user_id === userId) {
+        const { error } = await supabaseClient.from('personality_results').insert(pending);
+        if (!error) pfPendingSet(null);
+      }
+
+      const { data, error } = await supabaseClient.from('personality_results').select('*').eq('user_id', userId).order('created_at', { ascending: false });
+      if (error) {
+        st.missingTable = true;
+        if (coachView) {
+          el.innerHTML = `<div class="empty-state">Profiel kon niet geladen worden: ${escapeHtml(error.message)}<br><span style="font-size:0.78rem;">Is <code>create_personality_results.sql</code> al uitgevoerd in Supabase?</span></div>`;
+          return;
+        }
+        const p = pfPendingGet();
+        st.results = p && p.user_id === userId ? [p] : [];
+      } else {
+        st.results = data || [];
+      }
+      if (!st.results.length) st.mode = coachView ? 'empty' : 'intro';
+      pfRender(cid);
+    }
+
+    function pfRender(cid) {
+      const st = pfState[cid];
+      const el = document.getElementById(cid);
+      if (!st || !el) return;
+      if (st.mode === 'empty') { el.innerHTML = `<div class="empty-state">Deze speler heeft het profiel nog niet ingevuld.</div>`; return; }
+      if (st.mode === 'intro') { el.innerHTML = pfIntroHtml(cid); return; }
+      if (st.mode === 'test') { el.innerHTML = pfTestHtml(cid); return; }
+      el.innerHTML = pfResultHtml(cid);
+    }
+
+    function pfIntroHtml(cid) {
+      const L = pfL();
+      const st = pfState[cid];
+      const draft = pfDraftGet();
+      const done = Object.keys(draft).length;
+      return `
+        <div style="background:linear-gradient(135deg,#C8F1351a,#0D0D0D);border:1px solid #C8F13533;border-radius:14px;padding:18px;margin-bottom:14px;">
+          <div style="font-size:0.68rem;font-weight:800;letter-spacing:.08em;color:#C8F135;margin-bottom:6px;">${L ? 'PLAYER PROFILE' : 'SPELERSPROFIEL'}</div>
+          <h3 style="font-family:'Bebas Neue',cursive;font-size:1.6rem;letter-spacing:.04em;color:#fff;margin:0 0 8px;">${L ? 'Who are you as a tennis player?' : 'Wie ben jij als tennisser?'}</h3>
+          <p style="font-size:0.85rem;color:#bbb;line-height:1.65;margin:0;">${L
+            ? 'This profile maps your personality (the Big Five) and six mental skills that decide matches: big points, resetting between points, compete, tactical adaptability, emotional control and preparation. The result gives us a shared starting point for your mental program.'
+            : 'Dit profiel brengt je persoonlijkheid (de Big Five) in kaart, plus zes mentale vaardigheden die wedstrijden beslissen: big points, resetten tussen punten, vechtlust, tactisch aanpassen, emotiecontrole en voorbereiding. De uitslag is ons gezamenlijke vertrekpunt voor je mentale programma.'}</p>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;">
+          ${[[pfItems.length, L ? 'statements' : 'stellingen'], ['10–12', L ? 'minutes' : 'minuten'], ['11', L ? 'scales' : 'schalen']].map(([v, l]) => `
+            <div style="background:#111;border:1px solid #1A1A1A;border-radius:10px;padding:10px 6px;text-align:center;">
+              <div style="font-size:1.1rem;font-weight:700;color:#C8F135;">${v}</div>
+              <div style="font-size:0.65rem;color:#777;margin-top:2px;">${l}</div>
+            </div>`).join('')}
+        </div>
+        <div style="border:1px solid #1A1A1A;border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:0.8rem;color:#999;line-height:1.65;">
+          ${L
+            ? 'Answer the way you are, not the way you would like to be. There are no right or wrong answers, and only you and your coach can see the result. Your answers are saved as you go, so you can stop and continue later.'
+            : 'Beantwoord de stellingen zoals je bent, niet zoals je zou willen zijn. Er zijn geen goede of foute antwoorden, en alleen jij en je coach zien de uitslag. Je antwoorden worden tussentijds bewaard, dus je kunt stoppen en later verdergaan.'}
+        </div>
+        <button class="btn-accent" onclick="pfStart('${cid}')" style="width:100%;">${done ? (L ? `Continue (${done}/${pfItems.length})` : `Verder gaan (${done}/${pfItems.length})`) : (L ? 'Start the profile' : 'Start het profiel')}</button>
+        ${st.results.length ? `<button onclick="pfState['${cid}'].mode='result';pfRender('${cid}')" style="width:100%;margin-top:8px;background:none;border:1px solid #333;border-radius:10px;padding:12px;color:#AAA;font-family:Inter,sans-serif;font-weight:600;cursor:pointer;">${L ? 'Back to my result' : 'Terug naar mijn uitslag'}</button>` : ''}
+        <p style="font-size:0.68rem;color:#555;line-height:1.55;margin-top:14px;">${L
+          ? 'Big Five items: IPIP Big-Five factor markers (Goldberg, 1992; ipip.ori.org, public domain). Tennis scales developed by Vansambeek Performance. This is a reflection tool, not a clinical or validated psychological test.'
+          : 'Big Five-stellingen: IPIP Big-Five factor markers (Goldberg, 1992; ipip.ori.org, publiek domein), eigen Nederlandse vertaling. Tennisschalen ontwikkeld door Vansambeek Performance. Dit is een reflectie-instrument, geen klinische of gevalideerde psychologische test.'}</p>`;
+    }
+
+    const PF_PER_PAGE = 8;
+
+    // IPIP English items omit the subject ("Am the life of the party."); add "I" for display.
+    function pfItemText(q) {
+      if (!pfL()) return q.t[0];
+      const big5 = pfScales.find(s => s.id === q.s).kind === 'b5';
+      return big5 ? 'I ' + q.t[1].charAt(0).toLowerCase() + q.t[1].slice(1) : q.t[1];
+    }
+
+    function pfStart(cid) {
+      const st = pfState[cid];
+      const draft = pfDraftGet();
+      const firstOpen = pfOrder.findIndex(q => !draft[q.id]);
+      st.page = firstOpen < 0 ? Math.floor((pfOrder.length - 1) / PF_PER_PAGE) : Math.floor(firstOpen / PF_PER_PAGE);
+      st.mode = 'test';
+      pfRender(cid);
+      document.getElementById(cid)?.scrollIntoView({ block: 'start' });
+    }
+
+    function pfTestHtml(cid) {
+      const L = pfL();
+      const st = pfState[cid];
+      const draft = pfDraftGet();
+      const pages = Math.ceil(pfOrder.length / PF_PER_PAGE);
+      const items = pfOrder.slice(st.page * PF_PER_PAGE, (st.page + 1) * PF_PER_PAGE);
+      const answered = Object.keys(draft).length;
+      const pageDone = items.every(q => draft[q.id]);
+      const last = st.page === pages - 1;
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.72rem;color:#777;margin-bottom:6px;">
+          <span>${L ? 'Page' : 'Pagina'} ${st.page + 1} / ${pages}</span><span>${answered} / ${pfItems.length}</span>
+        </div>
+        <div style="background:#1A1A1A;border-radius:999px;height:4px;overflow:hidden;margin-bottom:16px;">
+          <div style="height:100%;width:${Math.round(answered / pfItems.length * 100)}%;background:#C8F135;transition:width .2s;"></div>
+        </div>
+        ${items.map((q, i) => `
+          <div style="border:1px solid #1A1A1A;border-radius:12px;padding:12px 12px 10px;margin-bottom:10px;background:#0D0D0D;">
+            <div style="font-size:0.88rem;color:#DDD;line-height:1.5;margin-bottom:10px;"><span style="color:#555;font-size:0.72rem;margin-right:6px;">${st.page * PF_PER_PAGE + i + 1}</span>${escapeHtml(pfItemText(q))}</div>
+            <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;">
+              ${pfAnswerLabels.map((lab, v) => {
+                const on = draft[q.id] === v + 1;
+                return `<button onclick="pfAnswer('${cid}','${q.id}',${v + 1})" title="${escapeAttr(lab[L])}" style="border:1px solid ${on ? '#C8F135' : '#222'};background:${on ? '#C8F135' : 'transparent'};color:${on ? '#0A0A0A' : '#888'};border-radius:8px;padding:8px 0 6px;cursor:pointer;font-family:Inter,sans-serif;">
+                  <div style="font-size:0.9rem;font-weight:800;">${v + 1}</div>
+                  <div style="font-size:0.55rem;line-height:1.2;margin-top:2px;font-weight:600;">${escapeHtml(lab[L])}</div>
+                </button>`;
+              }).join('')}
+            </div>
+          </div>`).join('')}
+        <div style="display:flex;gap:8px;margin-top:6px;">
+          <button onclick="pfPage('${cid}',-1)" style="flex:1;background:none;border:1px solid #333;border-radius:10px;padding:12px;color:#AAA;font-family:Inter,sans-serif;font-weight:600;cursor:pointer;">${st.page === 0 ? (L ? 'Stop' : 'Stoppen') : (L ? '← Back' : '← Vorige')}</button>
+          <button onclick="${last ? `pfSubmit('${cid}')` : `pfPage('${cid}',1)`}" ${pageDone ? '' : 'disabled'} style="flex:2;border:none;border-radius:10px;padding:12px;font-family:Inter,sans-serif;font-weight:700;cursor:${pageDone ? 'pointer' : 'not-allowed'};background:${pageDone ? '#C8F135' : '#1A1A1A'};color:${pageDone ? '#0A0A0A' : '#555'};">${last ? (L ? 'See my profile' : 'Bekijk mijn profiel') : (L ? 'Next →' : 'Volgende →')}</button>
+        </div>
+        ${pageDone ? '' : `<p style="font-size:0.72rem;color:#666;text-align:center;margin-top:8px;">${L ? 'Answer every statement on this page to continue.' : 'Beantwoord alle stellingen op deze pagina om verder te gaan.'}</p>`}`;
+    }
+
+    function pfAnswer(cid, qid, v) {
+      const draft = pfDraftGet();
+      draft[qid] = v;
+      pfDraftSet(draft);
+      const y = window.scrollY;
+      pfRender(cid);
+      window.scrollTo(0, y);
+    }
+
+    function pfPage(cid, d) {
+      const st = pfState[cid];
+      if (d < 0 && st.page === 0) { st.mode = st.results.length ? 'result' : 'intro'; pfRender(cid); return; }
+      st.page += d;
+      pfRender(cid);
+      document.getElementById(cid)?.scrollIntoView({ block: 'start' });
+    }
+
+    async function pfSubmit(cid) {
+      const st = pfState[cid];
+      const answers = pfDraftGet();
+      if (pfItems.some(q => !answers[q.id])) { pfStart(cid); return; }
+      const row = { user_id: st.userId, version: PF_VERSION, answers, scores: pfScore(answers) };
+      const { data, error } = await supabaseClient.from('personality_results').insert(row).select().single();
+      if (error) {
+        // Keep the result locally and upload it on the next visit.
+        const local = { ...row, created_at: new Date().toISOString() };
+        pfPendingSet(local);
+        st.results = [local, ...st.results];
+      } else {
+        st.results = [data, ...st.results];
+      }
+      pfDraftSet({});
+      st.mode = 'result';
+      pfRender(cid);
+      document.getElementById(cid)?.scrollIntoView({ block: 'start' });
+    }
+
+    function pfRetake(cid) {
+      pfDraftSet({});
+      pfState[cid].mode = 'intro';
+      pfRender(cid);
+    }
+
+    async function pfAddFocus(cid, scaleId) {
+      const L = pfL();
+      const st = pfState[cid];
+      const sc = pfScales.find(s => s.id === scaleId);
+      const text = (L ? 'Profile: ' : 'Profiel: ') + sc.n[L];
+      const btn = document.getElementById(`pfgo-${cid}-${scaleId}`);
+      if (btn) btn.disabled = true;
+      const { error } = await supabaseClient.from('focus_points').insert({ user_id: st.userId, category: 'mentaal', text });
+      if (btn) btn.textContent = error ? (L ? 'Could not save' : 'Opslaan mislukt') : (L ? '✓ Added to Focus' : '✓ Toegevoegd aan Focus');
+    }
+
+    function pfGo(cid, scaleId) {
+      const go = pfText[scaleId].go;
+      if (go === 'focus') { pfAddFocus(cid, scaleId); return; }
+      if (go === 'ademhaling' || go === 'fysiek') { goSub('offcourt', go); return; }
+      goSub('traject', go);
+    }
+
+    function pfResultHtml(cid) {
+      const L = pfL();
+      const st = pfState[cid];
+      const cur = st.results[0];
+      const prev = st.results[1] ? st.results[1].scores : null;
+      const sc = cur.scores;
+      const b5 = pfScales.filter(s => s.kind === 'b5');
+      const tn = pfScales.filter(s => s.kind === 'tn');
+      const ranked = [...tn].sort((a, b) => sc[b.id] - sc[a.id]);
+      const strengths = ranked.slice(0, 2);
+      const work = ranked.slice(-2).reverse();
+      const date = new Date(cur.created_at).toLocaleDateString(L ? 'en-GB' : 'nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
+      const isPending = !cur.id;
+      const delta = (id) => {
+        if (!prev || prev[id] == null) return '';
+        const d = Math.round((sc[id] - prev[id]) * 10) / 10;
+        if (!d) return '';
+        return `<span style="font-size:0.68rem;font-weight:700;color:${d > 0 ? '#C8F135' : '#ef4444'};margin-left:6px;">${d > 0 ? '+' : ''}${String(d).replace('.', L ? '.' : ',')}</span>`;
+      };
+      const fmt = (v) => v.toFixed(1).replace('.', L ? '.' : ',');
+
+      const card = (s) => {
+        const band = pfBand(s, sc[s.id]);
+        const txt = pfText[s.id];
+        const pct = (sc[s.id] - 1) / 4 * 100;
+        const go = txt.go;
+        return `
+          <div style="border:1px solid #1A1A1A;border-radius:12px;padding:14px;margin-bottom:10px;background:#0D0D0D;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="font-size:0.92rem;font-weight:700;color:#fff;flex:1;">${escapeHtml(s.n[L])}</div>
+              <span style="font-size:0.65rem;font-weight:700;color:${s.kind === 'tn' ? pfBandColor(band) : '#AAA'};border:1px solid ${s.kind === 'tn' ? pfBandColor(band) + '55' : '#333'};border-radius:999px;padding:2px 8px;">${pfBandLabel(s, band)}</span>
+            </div>
+            <div style="font-size:0.74rem;color:#777;margin:3px 0 10px;line-height:1.5;">${escapeHtml(txt.what[L])}</div>
+            ${s.poles ? `<div style="display:flex;justify-content:space-between;font-size:0.62rem;color:#666;margin-bottom:4px;"><span>${escapeHtml(s.poles[0][L])}</span><span>${escapeHtml(s.poles[1][L])}</span></div>` : ''}
+            <div style="position:relative;background:#1A1A1A;border-radius:999px;height:6px;">
+              <div style="position:absolute;left:0;top:0;bottom:0;width:${pct}%;background:${s.color};border-radius:999px;"></div>
+              ${prev && prev[s.id] != null ? `<div title="${L ? 'Previous' : 'Vorige'}" style="position:absolute;top:-3px;width:2px;height:12px;background:#AAA;left:calc(${(prev[s.id] - 1) / 4 * 100}% - 1px);"></div>` : ''}
+            </div>
+            <div style="font-size:0.7rem;color:#888;margin-top:5px;">${fmt(sc[s.id])} / 5${delta(s.id)}</div>
+            <div style="font-size:0.82rem;color:#bbb;line-height:1.65;margin-top:10px;">${escapeHtml(txt[band][L])}</div>
+            ${go && !st.coachView ? `<button id="pfgo-${cid}-${s.id}" onclick="pfGo('${cid}','${s.id}')" style="margin-top:10px;background:${s.color}14;border:1px solid ${s.color}44;border-radius:8px;color:${s.color};font-family:Inter,sans-serif;font-size:0.75rem;font-weight:700;padding:7px 12px;cursor:pointer;">${pfGoLabels[go][L]} →</button>` : ''}
+          </div>`;
+      };
+
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px;gap:10px;">
+          <div>
+            <div style="font-size:0.68rem;font-weight:800;letter-spacing:.08em;color:#C8F135;">${L ? 'PLAYER PROFILE' : 'SPELERSPROFIEL'}</div>
+            <div style="font-size:0.75rem;color:#777;margin-top:2px;">${date}${st.results.length > 1 ? ` · ${L ? 'dashed = previous' : 'stippellijn = vorige'}` : ''}</div>
+          </div>
+          ${st.coachView ? '' : `<button onclick="pfRetake('${cid}')" style="background:none;border:1px solid #333;border-radius:999px;padding:6px 12px;color:#AAA;font-family:Inter,sans-serif;font-size:0.72rem;font-weight:600;cursor:pointer;white-space:nowrap;">${L ? 'Retake' : 'Opnieuw invullen'}</button>`}
+        </div>
+        ${isPending && !st.coachView ? `<div style="border:1px solid #f59e0b55;background:#f59e0b12;border-radius:10px;padding:10px 12px;font-size:0.76rem;color:#f59e0b;margin-bottom:12px;">${L ? 'Saved on this device. It will be shared with your coach automatically on your next visit.' : 'Bewaard op dit apparaat. Bij je volgende bezoek wordt het automatisch met je coach gedeeld.'}</div>` : ''}
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;">
+          <div style="border:1px solid #C8F13533;background:#C8F1350d;border-radius:12px;padding:12px;">
+            <div style="font-size:0.66rem;font-weight:800;letter-spacing:.06em;color:#C8F135;margin-bottom:6px;">${L ? 'STRENGTHS' : 'KRACHTEN'}</div>
+            ${strengths.map(s => `<div style="font-size:0.82rem;color:#ddd;font-weight:600;margin-bottom:2px;">${escapeHtml(s.n[L])}</div>`).join('')}
+          </div>
+          <div style="border:1px solid #ef444433;background:#ef44440d;border-radius:12px;padding:12px;">
+            <div style="font-size:0.66rem;font-weight:800;letter-spacing:.06em;color:#ef4444;margin-bottom:6px;">${L ? 'NEXT STEPS' : 'VOLGENDE STAPPEN'}</div>
+            ${work.map(s => `<div style="font-size:0.82rem;color:#ddd;font-weight:600;margin-bottom:2px;">${escapeHtml(s.n[L])}</div>`).join('')}
+          </div>
+        </div>
+
+        <div style="background:#0D0D0D;border:1px solid #1A1A1A;border-radius:14px;padding:12px 8px 6px;margin-bottom:12px;">
+          <div style="font-size:0.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#888;text-align:center;">${L ? 'Mental skills on court' : 'Mentale vaardigheden op de baan'}</div>
+          ${pfRadar(tn, sc, prev, '#C8F135')}
+        </div>
+        ${tn.map(card).join('')}
+
+        <div style="background:#0D0D0D;border:1px solid #1A1A1A;border-radius:14px;padding:12px 8px 6px;margin:22px 0 12px;">
+          <div style="font-size:0.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#888;text-align:center;">${L ? 'Personality (Big Five)' : 'Persoonlijkheid (Big Five)'}</div>
+          ${pfRadar(b5, sc, prev, '#3b82f6')}
+        </div>
+        <p style="font-size:0.76rem;color:#777;line-height:1.6;margin:0 0 12px;">${L
+          ? 'Personality traits are not good or bad: every profile has its own strengths and pitfalls on court. Scores are based on your own answers and are not compared with a norm group.'
+          : 'Persoonlijkheidskenmerken zijn niet goed of slecht: elk profiel heeft op de baan eigen krachten en valkuilen. De scores zijn gebaseerd op je eigen antwoorden en worden niet vergeleken met een normgroep.'}</p>
+        ${b5.map(card).join('')}
+        ${st.results.length > 1 ? `<div style="font-size:0.72rem;color:#666;margin-top:14px;">${L ? 'Earlier profiles' : 'Eerdere profielen'}: ${st.results.slice(1).map(r => new Date(r.created_at).toLocaleDateString(L ? 'en-GB' : 'nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })).join(' · ')}</div>` : ''}
+        <p style="font-size:0.66rem;color:#555;line-height:1.55;margin-top:14px;">${L
+          ? 'Reflection tool, not a validated psychological test. Big Five items: IPIP (ipip.ori.org, public domain).'
+          : 'Reflectie-instrument, geen gevalideerde psychologische test. Big Five-stellingen: IPIP (ipip.ori.org, publiek domein).'}</p>`;
+    }
+
     let fysiekListEl = null;
 
     async function loadFysiekSection(list) {
@@ -6257,7 +6807,7 @@
 
         <!-- TABS -->
         <div style="display:flex;gap:0;border-bottom:1px solid #1A1A1A;margin-bottom:16px;overflow-x:auto;scrollbar-width:none;">
-          ${[['kltab-opd','Opdrachten'],['kltab-ref','Reflecties'],['kltab-load','Belasting'],['kltab-sleep','Slaap'],['kltab-focus','Focus'],['kltab-scout','Scouting'],['kltab-plan','Planning']].map(([id,label],i)=>`
+          ${[['kltab-opd','Opdrachten'],['kltab-ref','Reflecties'],['kltab-load','Belasting'],['kltab-sleep','Slaap'],['kltab-focus','Focus'],['kltab-prof','Profiel'],['kltab-scout','Scouting'],['kltab-plan','Planning']].map(([id,label],i)=>`
             <button id="${id}" onclick="klTab('${uid}','${id}')" style="flex-shrink:0;background:none;border:none;border-bottom:2px solid ${i===0?'#C8F135':'transparent'};color:${i===0?'#fff':'#555'};font-family:Inter,sans-serif;font-size:0.82rem;font-weight:600;padding:8px 14px;cursor:pointer;transition:all .15s;">${label}</button>`).join('')}
         </div>`;
 
@@ -6305,6 +6855,9 @@
       // ── TAB: FOCUS (filled by loadFocus after render) ─────
       html += `<div id="klpanel-focus-${uid}" class="hidden"><div id="klfocus-${uid}"></div></div>`;
 
+      // ── TAB: PROFIEL (filled by loadProfiel after render) ─
+      html += `<div id="klpanel-prof-${uid}" class="hidden"><div id="klprof-${uid}"></div></div>`;
+
       // ── TAB: SCOUTING ─────────────────────────────────────
       html += `<div id="klpanel-scout-${uid}" class="hidden">${(scouts || []).length
         ? scCardsHtml(scouts, scoutMatches || [], true, false)
@@ -6333,10 +6886,11 @@
 
       container.innerHTML = html;
       loadFocus(`klfocus-${uid}`, userId, true);
+      loadProfiel(`klprof-${uid}`, userId, true);
     }
 
     function klTab(uid, activeId) {
-      const panels = ['opd','ref','load','sleep','focus','scout','plan'];
+      const panels = ['opd','ref','load','sleep','focus','prof','scout','plan'];
       panels.forEach((p) => {
         const panel = document.getElementById(`klpanel-${p}-${uid}`);
         const tab = document.getElementById(`kltab-${p}`);
