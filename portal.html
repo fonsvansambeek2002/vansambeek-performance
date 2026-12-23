@@ -3220,37 +3220,75 @@
       card.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    // alle tijden in de agenda zijn Nederlandse tijd, ook als de klant (of Fons) in het buitenland zit
+    // Tijdzones in de agenda. Momenten worden als absoluut tijdstip opgeslagen (timestamptz).
+    // De coach voert in en ziet tijden in zijn gekozen tijdzone (bijv. Nieuw-Zeeland);
+    // klanten zien elk moment automatisch in de tijdzone van hun eigen apparaat (in Nederland: Nederlandse tijd).
     const AG_TZ = 'Europe/Amsterdam';
-    const agPartsFmt = new Intl.DateTimeFormat('en-GB', { timeZone: AG_TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    function agParts(d) {
+    const AG_NZ = 'Pacific/Auckland';
+    const AG_DEVICE_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || AG_TZ; } catch (e) { return AG_TZ; } })();
+    let agDispTz = AG_TZ; // per render gezet: coach → invoertijdzone, klant → tijdzone van het apparaat
+    const agFmtCache = {};
+    function agParts(d, tz = agDispTz) {
+      const fmt = agFmtCache[tz] || (agFmtCache[tz] = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }));
       const p = {};
-      agPartsFmt.formatToParts(d).forEach((x) => { if (x.type !== 'literal') p[x.type] = parseInt(x.value, 10); });
+      fmt.formatToParts(d).forEach((x) => { if (x.type !== 'literal') p[x.type] = parseInt(x.value, 10); });
       return p;
     }
-    // YYYY-MM-DD van de dag in Nederland
-    function agDateKey(d) {
-      const p = agParts(d);
+    // YYYY-MM-DD van de dag in de gegeven tijdzone
+    function agDateKey(d, tz = agDispTz) {
+      const p = agParts(d, tz);
       return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
     }
-    // Nederlandse datum + minuten na middernacht → echt tijdstip (houdt rekening met zomer- en wintertijd)
-    function agFromNL(dateStr, minutes) {
+    // datum + minuten na middernacht in een tijdzone → echt tijdstip (houdt rekening met zomer- en wintertijd)
+    function agFromZone(dateStr, minutes, tz = agDispTz) {
       const [y, mo, da] = dateStr.split('-').map(Number);
       const wall = Date.UTC(y, mo - 1, da, Math.floor(minutes / 60), minutes % 60);
-      const offset = (t) => { const p = agParts(new Date(t)); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - t; };
+      const offset = (t) => { const p = agParts(new Date(t), tz); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - t; };
       let t = wall - offset(wall);
       t = wall - offset(t);
       return new Date(t);
     }
-    function agTime(d) { return d.toLocaleTimeString('nl-NL', { timeZone: AG_TZ, hour: '2-digit', minute: '2-digit' }); }
-    function agDayLabel(d, isNL) { return d.toLocaleDateString(isNL ? 'nl-NL' : 'en-GB', { timeZone: AG_TZ, weekday: 'long', day: 'numeric', month: 'long' }); }
-    function agTzNote(isNL) { return isNL ? 'Alle tijden zijn Nederlandse tijd.' : 'All times are Dutch time (Amsterdam).'; }
+    function agFromNL(dateStr, minutes) { return agFromZone(dateStr, minutes, AG_TZ); }
+    function agAddDays(key, n) {
+      const [y, mo, da] = key.split('-').map(Number);
+      return new Date(Date.UTC(y, mo - 1, da + n)).toISOString().slice(0, 10);
+    }
+    function agTime(d, tz = agDispTz) { return d.toLocaleTimeString('nl-NL', { timeZone: tz, hour: '2-digit', minute: '2-digit' }); }
+    function agDayLabel(d, isNL, tz = agDispTz) { return d.toLocaleDateString(isNL ? 'nl-NL' : 'en-GB', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }); }
+    function agDayShort(d, isNL, tz = agDispTz) { return d.toLocaleDateString(isNL ? 'nl-NL' : 'en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' }); }
+    function agTzName(tz, isNL) {
+      if (tz === AG_TZ) return isNL ? 'Nederland' : 'Netherlands';
+      if (tz === AG_NZ) return isNL ? 'Nieuw-Zeeland' : 'New Zealand';
+      return tz.split('/').pop().replace(/_/g, ' ');
+    }
+    function agTzTime(tz, isNL) {
+      if (tz === AG_TZ) return isNL ? 'Nederlandse tijd' : 'Dutch time';
+      if (tz === AG_NZ) return isNL ? 'Nieuw-Zeelandse tijd' : 'New Zealand time';
+      return isNL ? `tijd in ${agTzName(tz, true)}` : `${agTzName(tz, false)} time`;
+    }
+    function agTzNote(isNL) {
+      if (isAdmin) {
+        return agDispTz === AG_TZ
+          ? (isNL ? 'Tijden in Nederlandse tijd. Klanten zien elk moment automatisch in hun eigen tijdzone.' : 'Times in Dutch time. Clients automatically see each time in their own time zone.')
+          : (isNL ? `Tijden in ${agTzTime(agDispTz, true)}. Klanten zien elk moment automatisch in hun eigen tijdzone; in Nederland dus in Nederlandse tijd.` : `Times in ${agTzTime(agDispTz, false)}. Clients automatically see each time in their own time zone; in the Netherlands that is Dutch time.`);
+      }
+      return agDispTz === AG_TZ
+        ? (isNL ? 'Alle tijden zijn Nederlandse tijd.' : 'All times are Dutch time (Amsterdam).')
+        : (isNL ? `Alle tijden staan in jouw tijdzone (${agTzName(agDispTz, true)}).` : `All times are shown in your time zone (${agTzName(agDispTz, false)}).`);
+    }
+    // de tijdzone waarin de coach invoert, onthouden per apparaat
+    function agCoachTz() { try { return localStorage.getItem('agCoachTz') || AG_DEVICE_TZ; } catch (e) { return AG_DEVICE_TZ; } }
+    function agSetCoachTz(tz) {
+      try { localStorage.setItem('agCoachTz', tz); } catch (e) {}
+      agForm.days.clear(); // dagen horen bij de oude tijdzone
+      loadAgenda();
+    }
     // boekingen die de coach nog niet gezien heeft
     function agSeenAt() { try { return localStorage.getItem('agSeenAt') || ''; } catch (e) { return ''; } }
     function agMarkSeen() { try { localStorage.setItem('agSeenAt', new Date().toISOString()); } catch (e) {} }
-    function agWhen(s, isNL) {
+    function agWhen(s, isNL, tz = agDispTz) {
       const d = new Date(s.start_at);
-      return `${agDayLabel(d, isNL)} · ${agTime(d)}`;
+      return `${agDayLabel(d, isNL, tz)} · ${agTime(d, tz)}`;
     }
     function agByDay(slots) {
       const days = new Map();
@@ -3266,7 +3304,7 @@
     function agNotify(kind, s, note) {
       if (!s) return;
       const who = currentUser?.user_metadata?.full_name || currentUser?.email || 'Een klant';
-      const when = agWhen(s, true);
+      const when = `${agWhen(s, true, AG_TZ)} (Nederlandse tijd)`;
       const booked = kind === 'booked';
       const data = new FormData();
       data.append('_subject', `${booked ? 'Nieuw gesprek' : 'Gesprek geannuleerd'}: ${who} – ${when}`);
@@ -3277,6 +3315,7 @@
         booked ? `${who} heeft een gesprek ingepland.` : `${who} heeft een gesprek geannuleerd. Het moment staat weer vrij.`,
         '',
         `Wanneer: ${when}`,
+        `Nieuw-Zeelandse tijd: ${agWhen(s, true, AG_NZ)}`,
         s.location ? `Locatie: ${s.location}` : null,
         booked && note ? `Onderwerp: ${note}` : null,
         '',
@@ -3296,13 +3335,14 @@
 
     function agFetch() {
       // de coach ziet de hele dag van vandaag, klanten alleen wat nog komt
-      const from = isAdmin ? agFromNL(agDateKey(new Date()), 0) : new Date();
+      const from = isAdmin ? agFromZone(agDateKey(new Date()), 0) : new Date();
       return supabaseClient.from('coach_slots').select('*')
         .gte('start_at', from.toISOString()).order('start_at').limit(500);
     }
 
     async function loadAgenda(cid = agCid) {
       agCid = cid;
+      agDispTz = isAdmin ? agCoachTz() : AG_DEVICE_TZ;
       const T = i18n[lang];
       const isNL = lang === 'nl';
       const el = document.getElementById(cid);
@@ -3335,7 +3375,7 @@
       const cid = agOpenCid();
       if (!cid || cid !== agCid || document.hidden || !currentUser || agRefreshing) return;
       // niet storen terwijl er net opgeslagen wordt of de coach een moment aan het wijzigen is
-      if (document.querySelector('#agBookBtn:disabled, #agAddBtn:disabled, .ag-edit:not(.hidden)')) return;
+      if (document.querySelector('#agBookBtn:disabled, #agAddBtn[data-busy], .ag-edit:not(.hidden)')) return;
       agRefreshing = true;
       try {
         const { data, error } = await agFetch();
@@ -3349,14 +3389,9 @@
           const before = new Set(agSlots.filter((s) => s.booked_by).map((s) => s.id));
           const added = fresh.filter((s) => s.booked_by && !before.has(s.id)).length;
           if (added) agFlash = isNL ? (added === 1 ? 'Er is net een gesprek geboekt.' : `Er zijn net ${added} gesprekken geboekt.`) : (added === 1 ? 'A session was just booked.' : `${added} sessions were just booked.`);
-          // wat de coach al in het formulier had ingevuld blijft staan
-          const keep = {};
-          ['agDate', 'agFrom', 'agTo', 'agLoc', 'agRepeat'].forEach((id) => { const f = document.getElementById(id); if (f) keep[id] = f.value; });
-          const dur = document.querySelector('#agDur .ld-chip.active')?.dataset.val;
+          // het formulier staat in agForm, dus opnieuw tekenen wist niets
           agSlots = fresh;
           await agRenderAdmin(el, isNL);
-          Object.entries(keep).forEach(([id, v]) => { const f = document.getElementById(id); if (f) f.value = v; });
-          if (dur) document.querySelectorAll('#agDur .ld-chip').forEach((c) => c.classList.toggle('active', c.dataset.val === dur));
         } else {
           const picked = document.querySelector('.ag-time.active')?.dataset.id;
           const note = document.getElementById('agNote')?.value || '';
@@ -3506,7 +3541,7 @@
             const fresh = isNew(s);
             return `
             <div class="ag-row"${past ? ' style="opacity:.45;"' : ''}>
-              <div class="ag-row-time">${agTime(start)}</div>
+              <div class="ag-row-time" style="width:auto;min-width:52px;">${agTime(start)}${agDispTz !== AG_TZ ? `<span style="display:block;font-size:0.64rem;color:#777;font-weight:600;">🇳🇱 ${agTime(start, AG_TZ)}${agDateKey(start, AG_TZ) !== key ? ' ' + start.toLocaleDateString(isNL ? 'nl-NL' : 'en-GB', { timeZone: AG_TZ, weekday: 'short' }) : ''}</span>` : ''}</div>
               <div class="ag-row-status">
                 ${s.booked_by
                   ? `<span class="ag-taken">${escapeHtml(names[s.booked_by] || (isNL ? 'Klant' : 'Client'))}${fresh ? ` <span class="ag-new">${isNL ? 'Nieuw' : 'New'}</span>` : ''}</span>${s.booking_note ? `<span class="ag-note">${escapeHtml(s.booking_note)}</span>` : ''}`
@@ -3520,88 +3555,204 @@
           }).join('')}
         </div>`).join('');
 
-      const durChips = [30, 45, 60, 90].map((m) => `<button type="button" class="ld-chip${m === 60 ? ' active' : ''}" data-val="${m}">${m} min</button>`).join('');
       el.innerHTML = `
         ${agFlashHtml()}
         <div class="ag-section" style="margin-top:0;">${isNL ? 'Geboekte gesprekken' : 'Booked sessions'}${newCount ? ` <span class="ag-new">${newCount} ${isNL ? 'nieuw' : 'new'}</span>` : ''}</div>
         ${bookedHtml || `<div class="empty-state" style="margin-bottom:12px;">${isNL ? 'Nog niemand heeft een moment geboekt.' : 'Nobody has booked a time yet.'}</div>`}
-        <div class="card" style="margin:18px 0 6px;">
-          <h3 style="margin:0 0 4px;">${isNL ? 'Beschikbaarheid toevoegen' : 'Add availability'}</h3>
-          <p class="muted" style="font-size:0.82rem;margin:0 0 14px;">${isNL ? 'Binnen dit blok komen starttijden die klanten direct in de app zien en kunnen boeken.' : 'This block gets start times clients see in the app right away and can book.'} ${agTzNote(isNL)}</p>
-          <div class="field">
-            <label>${isNL ? 'Datum' : 'Date'}</label>
-            <input type="date" id="agDate" value="${agDateKey(new Date())}" min="${agDateKey(new Date())}" />
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-            <div class="field"><label>${isNL ? 'Van' : 'From'}</label><input type="time" id="agFrom" value="09:00" step="900" /></div>
-            <div class="field"><label>${isNL ? 'Tot' : 'Until'}</label><input type="time" id="agTo" value="12:00" step="900" /></div>
-          </div>
-          <span class="sc-form-label">${isNL ? 'Starttijden om de' : 'Start times every'}</span>
-          <div class="ld-chips" id="agDur" style="margin-bottom:16px;">${durChips}</div>
-          <div class="field">
-            <label>${isNL ? 'Locatie' : 'Location'}</label>
-            <input type="text" id="agLoc" maxlength="80" placeholder="${isNL ? 'bijv. Online (Zoom) of op de club' : 'e.g. Online (Zoom) or at the club'}" />
-          </div>
-          <div class="field">
-            <label>${isNL ? 'Herhalen' : 'Repeat'}</label>
-            <select id="agRepeat">
-              <option value="1">${isNL ? 'Alleen deze dag' : 'This day only'}</option>
-              <option value="4">${isNL ? 'Elke week, 4 weken' : 'Weekly, 4 weeks'}</option>
-              <option value="8">${isNL ? 'Elke week, 8 weken' : 'Weekly, 8 weeks'}</option>
-              <option value="12">${isNL ? 'Elke week, 12 weken' : 'Weekly, 12 weeks'}</option>
-            </select>
-          </div>
-          <button class="btn-accent" id="agAddBtn">${isNL ? 'Momenten toevoegen' : 'Add times'}</button>
-          <p id="agAddMsg" class="hidden" style="margin-top:10px;font-size:0.85rem;"></p>
-        </div>
+        <div class="card" id="agFormBox" style="margin:18px 0 6px;">${agFormHtml(isNL)}</div>
         <div class="ag-section">${isNL ? 'Komende momenten' : 'Upcoming times'}${agSlots.length ? ` <span style="color:#444;font-weight:600;">· ${booked} ${isNL ? 'geboekt' : 'booked'} · ${free} ${isNL ? 'vrij' : 'open'}</span>` : ''}</div>
+        <p class="muted" style="font-size:0.78rem;margin:-4px 0 10px;line-height:1.5;">${agTzNote(isNL)}</p>
         ${daysHtml || `<div class="empty-state">${isNL ? 'Nog geen momenten klaargezet. Voeg hierboven je beschikbaarheid toe.' : 'No times set yet. Add your availability above.'}</div>`}
         ${free ? `<button class="btn-ghost btn-block" style="margin-top:6px;color:#EE6666;" onclick="agClearAllFree()">${isNL ? 'Alle vrije momenten wissen' : 'Clear all open times'} (${free})</button>` : ''}`;
 
-      el.querySelectorAll('#agDur .ld-chip').forEach((chip) => chip.addEventListener('click', () => {
-        el.querySelectorAll('#agDur .ld-chip').forEach((c) => c.classList.remove('active'));
-        chip.classList.add('active');
-      }));
-      document.getElementById('agAddBtn').addEventListener('click', agAddSlots);
+    }
+
+    // ── coach: invoerformulier beschikbaarheid ────────────
+    // De invoer blijft in agForm staan, zodat live bijwerken van de agenda niets wist.
+    const agForm = { days: new Set(), from: 7 * 60, to: 10 * 60, dur: 60, loc: '', repeat: 1 };
+    const AG_PRESETS = [
+      { nl: 'Ochtend', en: 'Morning', from: 7 * 60, to: 10 * 60 },
+      { nl: 'Middag', en: 'Afternoon', from: 12 * 60, to: 15 * 60 },
+      { nl: 'Avond', en: 'Evening', from: 18 * 60, to: 21 * 60 },
+    ];
+
+    function agHHMM(min) { return `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`; }
+
+    // Alle starttijden die het formulier zou aanmaken: [{ day, start: Date }]
+    function agFormStarts() {
+      const out = [];
+      const now = Date.now();
+      [...agForm.days].sort().forEach((day) => {
+        for (let w = 0; w < agForm.repeat; w++) {
+          const d = agAddDays(day, w * 7);
+          for (let m = agForm.from; m + agForm.dur <= agForm.to; m += agForm.dur) {
+            const start = agFromZone(d, m);
+            if (start.getTime() > now) out.push({ day: d, week: w, start });
+          }
+        }
+      });
+      return out;
+    }
+
+    function agFormHtml(isNL) {
+      const tz = agDispTz;
+      const today = agDateKey(new Date());
+      // kalender: 3 weken vanaf de maandag van deze week (in de invoertijdzone)
+      const [ty, tm, td] = today.split('-').map(Number);
+      const dow = (new Date(Date.UTC(ty, tm - 1, td)).getUTCDay() + 6) % 7;
+      const monday = agAddDays(today, -dow);
+      const cells = Array.from({ length: 21 }, (_, i) => agAddDays(monday, i));
+      const wk = isNL ? ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const monthName = (key) => new Date(key + 'T12:00:00Z').toLocaleDateString(isNL ? 'nl-NL' : 'en-GB', { month: 'short', timeZone: 'UTC' });
+      const hasSlots = new Set(agSlots.map((s) => agDateKey(new Date(s.start_at))));
+
+      const zones = [...new Set([AG_NZ, AG_TZ, AG_DEVICE_TZ])];
+      const timeOpts = (sel, fromMin, toMin) => {
+        let h = '';
+        for (let m = fromMin; m <= toMin; m += 30) h += `<option value="${m}"${m === sel ? ' selected' : ''}>${m === 1440 ? '24:00' : agHHMM(m)}</option>`;
+        return h;
+      };
+
+      // voorbeeld: per gekozen dag het blok in de invoertijdzone en wat klanten in Nederland zien
+      const starts = agFormStarts();
+      const taken = new Set(agSlots.map((s) => new Date(s.start_at).getTime()));
+      const fresh = starts.filter((x) => !taken.has(x.start.getTime()));
+      const showNL = tz !== AG_TZ;
+      const firstWeek = starts.filter((x) => x.week === 0);
+      const byDay = new Map();
+      firstWeek.forEach((x) => { if (!byDay.has(x.day)) byDay.set(x.day, []); byDay.get(x.day).push(x.start); });
+      const previewRows = [...byDay.entries()].map(([day, list]) => {
+        const first = list[0];
+        const lastEnd = new Date(list[list.length - 1].getTime() + agForm.dur * 60000);
+        const nlDay = agDayShort(first, isNL, AG_TZ);
+        return `
+          <div style="padding:8px 0;border-top:1px solid #1A1A1A;">
+            <div style="display:flex;justify-content:space-between;gap:8px;font-size:0.82rem;">
+              <span style="color:#DDD;font-weight:600;">${agDayShort(first, isNL)} · ${agTime(first)}–${agTime(lastEnd)}</span>
+              <span style="color:#777;">${list.length}×</span>
+            </div>
+            ${showNL ? `<div style="font-size:0.76rem;color:#C8F135;margin-top:2px;">🇳🇱 ${nlDay} · ${list.map((d) => agTime(d, AG_TZ)).join(', ')}</div>` : ''}
+          </div>`;
+      }).join('');
+
+      return `
+        <h3 style="margin:0 0 4px;">${isNL ? 'Beschikbaarheid toevoegen' : 'Add availability'}</h3>
+        <p class="muted" style="font-size:0.82rem;margin:0 0 14px;line-height:1.5;">${isNL
+          ? 'Kies je dagen en een tijdsblok. De portal maakt er zelf losse momenten van en zet ze voor je klanten om naar hun eigen tijd.'
+          : 'Pick your days and a time block. The portal splits it into separate times and converts them to each client’s own time.'}</p>
+
+        <span class="sc-form-label">${isNL ? 'Ik voer in als' : 'I enter times in'}</span>
+        <div class="ld-chips" style="margin-bottom:14px;">
+          ${zones.map((z) => `<button type="button" class="ld-chip${z === tz ? ' active' : ''}" onclick="agSetCoachTz('${escapeAttr(z)}')">${z === AG_NZ ? '🇳🇿 ' : z === AG_TZ ? '🇳🇱 ' : ''}${escapeHtml(agTzName(z, isNL))}</button>`).join('')}
+        </div>
+
+        <span class="sc-form-label">${isNL ? 'Dagen' : 'Days'} <span style="color:#555;">· ${isNL ? 'tik er meerdere aan' : 'tap several'}</span></span>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:6px;">
+          ${wk.map((d) => `<div style="text-align:center;font-size:0.62rem;color:#555;font-weight:700;text-transform:uppercase;">${d}</div>`).join('')}
+          ${cells.map((key, i) => {
+            const past = key < today;
+            const on = agForm.days.has(key);
+            const dayNum = Number(key.slice(8));
+            const showMonth = i === 0 || dayNum === 1;
+            return `<button type="button" ${past ? 'disabled' : `onclick="agFormDay('${key}')"`}
+              style="position:relative;border-radius:8px;padding:7px 0 5px;font-family:Inter,sans-serif;cursor:${past ? 'default' : 'pointer'};border:1px solid ${on ? '#C8F135' : '#1F1F1F'};background:${on ? '#C8F135' : past ? 'transparent' : '#141414'};color:${on ? '#0A0A0A' : past ? '#333' : '#DDD'};">
+              <div style="font-size:0.85rem;font-weight:700;line-height:1;">${dayNum}</div>
+              <div style="font-size:0.55rem;line-height:1.2;margin-top:2px;color:${on ? '#0A0A0A' : '#555'};">${showMonth ? monthName(key) : '&nbsp;'}</div>
+              ${hasSlots.has(key) && !on ? '<span style="position:absolute;top:3px;right:4px;width:5px;height:5px;border-radius:50%;background:#C8F135;"></span>' : ''}
+            </button>`;
+          }).join('')}
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;">
+          <button type="button" class="btn-ghost-sm" style="font-size:0.72rem;padding:4px 10px;" onclick="agFormPickWeekdays()">${isNL ? 'Werkdagen deze week' : 'Weekdays this week'}</button>
+          ${agForm.days.size ? `<button type="button" class="btn-ghost-sm" style="font-size:0.72rem;padding:4px 10px;" onclick="agForm.days.clear();agRenderForm()">${isNL ? 'Selectie wissen' : 'Clear selection'}</button>` : ''}
+        </div>
+
+        <span class="sc-form-label">${isNL ? 'Tijdsblok' : 'Time block'} <span style="color:#555;">· ${escapeHtml(agTzTime(tz, isNL))}</span></span>
+        <div class="ld-chips" style="margin-bottom:8px;">
+          ${AG_PRESETS.map((p) => `<button type="button" class="ld-chip${agForm.from === p.from && agForm.to === p.to ? ' active' : ''}" onclick="agFormSet('from',${p.from});agFormSet('to',${p.to})">${isNL ? p.nl : p.en} ${agHHMM(p.from).replace(':00', '')}–${agHHMM(p.to).replace(':00', '')}</button>`).join('')}
+        </div>
+        <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:end;margin-bottom:14px;">
+          <div class="field" style="margin:0;"><label>${isNL ? 'Van' : 'From'}</label><select onchange="agFormSet('from', +this.value)">${timeOpts(agForm.from, 5 * 60, 23 * 60 + 30)}</select></div>
+          <div style="padding-bottom:12px;color:#555;">${isNL ? 'tot' : 'to'}</div>
+          <div class="field" style="margin:0;"><label>${isNL ? 'Tot' : 'Until'}</label><select onchange="agFormSet('to', +this.value)">${timeOpts(agForm.to, 5 * 60 + 30, 24 * 60)}</select></div>
+        </div>
+
+        <span class="sc-form-label">${isNL ? 'Duur per gesprek' : 'Session length'}</span>
+        <div class="ld-chips" style="margin-bottom:14px;">
+          ${[30, 45, 60, 90].map((m) => `<button type="button" class="ld-chip${m === agForm.dur ? ' active' : ''}" onclick="agFormSet('dur',${m})">${m} min</button>`).join('')}
+        </div>
+
+        <div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px;">
+          <div class="field">
+            <label>${isNL ? 'Locatie' : 'Location'}</label>
+            <input type="text" id="agLoc" maxlength="80" value="${escapeAttr(agForm.loc)}" oninput="agForm.loc=this.value" placeholder="${isNL ? 'bijv. Online (Zoom)' : 'e.g. Online (Zoom)'}" />
+          </div>
+          <div class="field">
+            <label>${isNL ? 'Herhalen' : 'Repeat'}</label>
+            <select onchange="agFormSet('repeat', +this.value)">
+              ${[[1, isNL ? 'Niet' : 'No'], [4, isNL ? '4 weken' : '4 weeks'], [8, isNL ? '8 weken' : '8 weeks'], [12, isNL ? '12 weken' : '12 weeks']].map(([v, l]) => `<option value="${v}"${v === agForm.repeat ? ' selected' : ''}>${l}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        ${agForm.days.size ? `
+        <div style="background:#0D0D0D;border:1px solid #1A1A1A;border-radius:10px;padding:10px 12px;margin-bottom:12px;">
+          <div style="font-size:0.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#888;">${isNL ? 'Voorbeeld' : 'Preview'}${agForm.repeat > 1 ? ` · ${isNL ? 'eerste week, herhaalt' : 'first week, repeats'} ${agForm.repeat}×` : ''}</div>
+          ${previewRows || `<div style="font-size:0.8rem;color:#777;padding-top:6px;">${isNL ? 'Geen momenten: het blok is korter dan één gesprek of ligt in het verleden.' : 'No times: the block is shorter than one session or lies in the past.'}</div>`}
+          ${showNL && previewRows ? `<div style="font-size:0.7rem;color:#666;margin-top:6px;">🇳🇱 = ${isNL ? 'wat klanten in Nederland zien' : 'what clients in the Netherlands see'}</div>` : ''}
+        </div>` : ''}
+
+        <button class="btn-accent" id="agAddBtn" onclick="agAddSlots()" ${fresh.length ? '' : 'disabled style="opacity:.5;cursor:not-allowed;"'}>${fresh.length
+          ? (isNL ? `${fresh.length} ${fresh.length === 1 ? 'moment' : 'momenten'} toevoegen` : `Add ${fresh.length} ${fresh.length === 1 ? 'time' : 'times'}`)
+          : (isNL ? 'Kies eerst één of meer dagen' : 'Pick one or more days first')}</button>
+        ${starts.length > fresh.length ? `<p style="font-size:0.72rem;color:#666;margin:6px 0 0;">${starts.length - fresh.length} ${isNL ? 'staan er al en worden overgeslagen.' : 'already exist and are skipped.'}</p>` : ''}
+        <p id="agAddMsg" class="hidden" style="margin-top:10px;font-size:0.85rem;"></p>`;
+    }
+
+    function agRenderForm() {
+      const box = document.getElementById('agFormBox');
+      if (box) box.innerHTML = agFormHtml(lang === 'nl');
+    }
+    function agFormDay(key) {
+      if (agForm.days.has(key)) agForm.days.delete(key); else agForm.days.add(key);
+      agRenderForm();
+    }
+    function agFormPickWeekdays() {
+      const today = agDateKey(new Date());
+      const [y, m, d] = today.split('-').map(Number);
+      const dow = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+      for (let i = 0; i < 5; i++) { const k = agAddDays(today, i - dow); if (k >= today) agForm.days.add(k); }
+      agRenderForm();
+    }
+    function agFormSet(field, v) {
+      agForm[field] = v;
+      if (field === 'from' && agForm.to <= v) agForm.to = Math.min(24 * 60, v + 60);
+      if (field === 'to' && agForm.from >= v) agForm.from = Math.max(5 * 60, v - 60);
+      agRenderForm();
     }
 
     async function agAddSlots() {
       const isNL = lang === 'nl';
       const msg = document.getElementById('agAddMsg');
       const btn = document.getElementById('agAddBtn');
-      const date = document.getElementById('agDate').value;
-      const from = document.getElementById('agFrom').value;
-      const to = document.getElementById('agTo').value;
-      const dur = parseInt(document.querySelector('#agDur .ld-chip.active')?.dataset.val || '60', 10);
-      const location = document.getElementById('agLoc').value.trim() || null;
-      const weeks = parseInt(document.getElementById('agRepeat').value, 10);
-      const fail = (text) => { msg.className = 'error-msg'; msg.textContent = text; };
-      msg.classList.remove('hidden');
-
-      if (!date || !from || !to) return fail(isNL ? 'Vul een datum en tijden in.' : 'Enter a date and times.');
-      const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-      if (toMin(to) <= toMin(from)) return fail(isNL ? 'De eindtijd moet na de begintijd liggen.' : 'The end time must be after the start time.');
-
       const taken = new Set(agSlots.map((s) => new Date(s.start_at).getTime()));
-      const now = Date.now();
-      const rows = [];
-      for (let w = 0; w < weeks; w++) {
-        const [y, mo, da] = date.split('-').map(Number);
-        const dayStr = new Date(Date.UTC(y, mo - 1, da + w * 7)).toISOString().slice(0, 10);
-        for (let m = toMin(from); m < toMin(to); m += dur) {
-          const start = agFromNL(dayStr, m);
-          if (start.getTime() <= now || taken.has(start.getTime())) continue;
-          rows.push({ start_at: start.toISOString(), duration_min: dur, location });
-        }
-      }
-      if (!rows.length) return fail(isNL ? 'Deze momenten staan er al of liggen in het verleden.' : 'These times already exist or are in the past.');
+      const location = agForm.loc.trim() || null;
+      const rows = agFormStarts()
+        .filter((x) => !taken.has(x.start.getTime()))
+        .map((x) => ({ start_at: x.start.toISOString(), duration_min: agForm.dur, location }));
+      if (!rows.length) { msg.classList.remove('hidden'); msg.className = 'error-msg'; msg.textContent = isNL ? 'Deze momenten staan er al of liggen in het verleden.' : 'These times already exist or are in the past.'; return; }
 
       btn.disabled = true;
+      btn.dataset.busy = '1';
       btn.textContent = i18n[lang].opdrachtSaving;
       const { error } = await supabaseClient.from('coach_slots').insert(rows);
-      btn.disabled = false;
-      btn.textContent = isNL ? 'Momenten toevoegen' : 'Add times';
-      if (error) return fail(i18n[lang].djSaveFailed + error.message);
+      if (error) {
+        btn.disabled = false;
+        delete btn.dataset.busy;
+        msg.classList.remove('hidden'); msg.className = 'error-msg'; msg.textContent = i18n[lang].djSaveFailed + error.message;
+        return;
+      }
+      agForm.days.clear();
       agFlash = isNL ? `${rows.length} ${rows.length === 1 ? 'moment' : 'momenten'} toegevoegd.` : `${rows.length} ${rows.length === 1 ? 'time' : 'times'} added.`;
       loadAgenda();
     }
@@ -3651,7 +3802,7 @@
       const fail = (text) => { msg.className = 'error-msg'; msg.textContent = text; };
       if (!date || !time) return fail(isNL ? 'Vul een datum en starttijd in.' : 'Enter a date and start time.');
       const [hh, mm] = time.split(':').map(Number);
-      const start = agFromNL(date, hh * 60 + mm);
+      const start = agFromZone(date, hh * 60 + mm);
       if (agSlots.some((x) => x.id !== id && new Date(x.start_at).getTime() === start.getTime())) {
         return fail(isNL ? 'Op dit tijdstip staat al een moment.' : 'There is already a time at this moment.');
       }
