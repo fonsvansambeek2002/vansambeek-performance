@@ -136,7 +136,7 @@
     const ACTS = {
       coaching: { nl: 'Coaching', c: '#C8F135' },
       tennis: { nl: 'Tennis', c: '#22d3ee' },
-      algemeen: { nl: 'Algemeen', c: '#a3a3a3' },
+      algemeen: { nl: 'Gedeeld', c: '#a3a3a3' },
     };
     // standaard rekeningschema voor een eenmanszaak met coaching én eigen tennisactiviteit
     const BASE_ACCOUNTS = [
@@ -259,7 +259,7 @@
     function bkTab(t) { S.tab = t; bkRender(); window.scrollTo(0, 0); }
     function bkAct(a) { S.act = a; bkRender(); }
     function actChips() {
-      return `<div class="bk-chips">${[['alle', 'Alles'], ...Object.entries(ACTS).map(([k, v]) => [k, v.nl])].map(([k, l]) => `<button class="bk-chip${S.act === k ? ' active' : ''}" onclick="bkAct('${k}')">${l}</button>`).join('')}</div>`;
+      return `<div class="bk-chips">${[['alle', 'Algemeen (alles)'], ...Object.entries(ACTS).map(([k, v]) => [k, v.nl])].map(([k, l]) => `<button class="bk-chip${S.act === k ? ' active' : ''}" onclick="bkAct('${k}')">${l}</button>`).join('')}</div>`;
     }
     function bkRender() {
       const years = new Set([new Date().getFullYear(), S.year]);
@@ -306,9 +306,9 @@
           <table class="bk-table">
             <tr><th></th><th>Omzet</th><th>Kosten</th><th>Resultaat</th></tr>
             ${actRows.map((r) => `<tr><td>${actTag(r.k)}</td><td>${money(r.omzet)}</td><td>${money(r.kosten)}</td><td style="color:${r.res >= 0 ? '#EEE' : '#ff7a7a'};">${money(r.res)}</td></tr>`).join('')}
-            <tr class="tot"><td>Totaal</td><td>${money(t.omzet)}</td><td>${money(t.kosten)}</td><td>${money(t.res)}</td></tr>
+            <tr class="tot"><td>Algemeen<div style="font-size:10.5px;color:#777;font-weight:600;">alles samen</div></td><td>${money(t.omzet)}</td><td>${money(t.kosten)}</td><td>${money(t.res)}</td></tr>
           </table>
-          <p class="muted" style="font-size:11.5px;margin-top:10px;line-height:1.5;">Coaching en je eigen tennis vallen onder hetzelfde bedrijf. Hier zie je per onderdeel wat het oplevert en kost; 'Algemeen' zijn gedeelde kosten zoals telefoon en verzekering.</p>
+          <p class="muted" style="font-size:11.5px;margin-top:10px;line-height:1.5;">Coaching en je eigen tennis vallen onder hetzelfde bedrijf. Elke inkomst en elke kostenpost telt mee in Algemeen, je totaal voor de belastingaangifte. Per onderdeel zie je wat coaching en tennis apart opleveren en kosten. Gedeeld zijn kosten voor allebei, zoals telefoon of verzekering.</p>
         </div>
 
         <div class="bk-h">Per maand <span class="sp"></span><span style="color:#C8F135;text-transform:none;letter-spacing:0;">■ in</span><span style="color:#ff7a7a;text-transform:none;letter-spacing:0;">■ uit</span></div>
@@ -657,12 +657,17 @@
       if (date && date > today()) date = null;
       // soort kosten herkennen aan de tekst
       let account = null, hint = null;
-      if (/hotel|booking\.com|airbnb|hostel|accommodat|overnachting|resort|check-?in/i.test(text)) { account = '4010'; hint = 'Overnachting'; }
-      else if (/klm|transavia|ryanair|easyjet|lufthansa|emirates|qatar|airways|airlines|vlucht|flight|boarding|e-?ticket/i.test(text)) { account = '4000'; hint = 'Vlucht'; }
-      else if (/\bns\b|ov-?chipkaart|uber|bolt|taxi|shell|esso|bp\b|tankstation|parkeren|parking/i.test(text)) { account = '4000'; hint = 'Reiskosten'; }
-      else if (/toernooi|tournament|entry fee|itf|atp|knltb inschrijving/i.test(text)) { account = '4020'; hint = 'Toernooi-inschrijving'; }
-      else if (/racket|snaren|strings|bespann|tennis(?!les)|wilson|babolat|head|yonex|decathlon/i.test(text)) { account = '4030'; }
-      else if (/fysio|physio|massage/i.test(text)) { account = '4050'; hint = 'Fysio'; }
+      // volgorde telt: supermarkt en horeca eerst, zodat een losse "itf" of "atp" in ruis geen inschrijfgeld wordt
+      const has = (re) => re.test(text);
+      if (has(/\b(albert\s*heijn|ah\s*to\s*go|jumbo|lidl|aldi|plus|coop|spar|dirk|deen|vomar|hoogvliet|poiesz|dekamarkt|ekoplaza|picnic|carrefour|tesco|woolworths|countdown|new\s*world|pak\s*n\s*save|supermar\w*|kruidvat|etos)\b/i)) { account = '4060'; hint = 'Boodschappen'; }
+      else if (has(/\b(restaurant|caf[eé]|bistro|lunchroom|bakkerij|bakery|starbucks|mcdonald|subway|eetcaf[eé]|pizzeria)\b/i)) { account = '4060'; hint = 'Eten onderweg'; }
+      else if (has(/\b(hotel|hostel|resort|airbnb|accommodatie|accommodation|overnachting|lodging)\b|booking\.com/i)) { account = '4010'; hint = 'Overnachting'; }
+      else if (has(/\b(klm|transavia|ryanair|easyjet|lufthansa|emirates|qatar|airways|airlines|vlucht|flight|boarding\s*pass|e-?ticket)\b/i)) { account = '4000'; hint = 'Vlucht'; }
+      else if (has(/\b(ns|ov-?chipkaart|uber|bolt|taxi|shell|esso|bp|tango|tinq|tankstation|parkeren|parking|q-?park)\b/i)) { account = '4000'; hint = 'Reiskosten'; }
+      else if (has(/\b(fysio\w*|physio\w*|massage|osteopa\w*)\b/i)) { account = '4050'; hint = 'Fysio'; }
+      else if (has(/\b(racket\w*|snaren|strings|bespanning|besnaren|grip|overgrip|tennisballen|wilson|babolat|yonex|tecnifibre|decathlon|tennisshop|tennis\s*point)\b/i)) { account = '4030'; hint = 'Tennismateriaal'; }
+      else if (has(/\b(inschrijfgeld|inschrijving|entry\s*fee|tournament\s*entry|toernooi\w*)\b/i)) { account = '4020'; hint = 'Toernooi-inschrijving'; }
+      else if (has(/\b(baanhuur|court\s*(hire|booking|rental)|tennisvereniging|tennispark)\b/i)) { account = '4040'; hint = 'Baanhuur'; }
       const vendorLine = lines.find((l) => /[a-zA-Z]{3,}/.test(l) && !/\b(bon|kassabon|kassa|receipt|welkom|welcome|datum|date|tel|telefoon|phone|www|btw|vat|invoice|factuur|nota|guest|gast|page|pagina)\b/i.test(l) && !/^[\d\s.,:\/-]+$/.test(l));
       const vendor = vendorLine ? vendorLine.replace(/[^\p{L}\p{N}&.' -]/gu, '').trim().slice(0, 60) : null;
       return { amount, date, vendor, account, hint };
