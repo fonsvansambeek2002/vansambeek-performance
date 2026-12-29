@@ -178,6 +178,7 @@
       const n = parseFloat(s);
       return isFinite(n) ? Math.round(n * 100) / 100 : NaN;
     }
+    function parseRate(v) { const n = parseFloat(String(v || '').replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : NaN; }
     function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
     function addDays(key, n) { const [y, m, d] = key.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return t.toISOString().slice(0, 10); }
     function fmtDate(key, long) {
@@ -240,7 +241,7 @@
       });
       S.trans.forEach((t) => {
         if (t.datum.slice(0, 4) !== y) return;
-        list.push({ datum: t.datum, soort: t.soort, code: t.grootboek, act: t.activiteit, bedrag: Number(t.bedrag), omschr: [t.leverancier, t.omschrijving].filter(Boolean).join(' · ') || account(t.grootboek).naam, src: 'trans', id: t.id, bon: t.bon_path });
+        list.push({ datum: t.datum, soort: t.soort, code: t.grootboek, act: t.activiteit, bedrag: Number(t.bedrag), omschr: [t.leverancier, t.omschrijving].filter(Boolean).join(' · ') || account(t.grootboek).naam, src: 'trans', id: t.id, bon: t.bon_path, valuta: t.valuta || 'EUR', orig: t.bedrag_origineel, koers: t.koers });
       });
       return list.sort((a, b) => (a.datum < b.datum ? 1 : -1));
     }
@@ -416,7 +417,7 @@
         })()}
         <div class="bk-h">${isCost ? 'Kosten' : 'Prijzengeld en overige inkomsten'} ${S.year}<span class="sp"></span><span class="${isCost ? 'neg' : 'pos'}" style="letter-spacing:0;">${money(total)}</span></div>
         <div class="bk-card">
-          ${list.length ? list.map((t) => `<div class="bk-row" style="cursor:pointer;" onclick="bkOpenTrans(null,'${t.id}')"><div class="main"><div class="t">${esc(t.leverancier || t.omschrijving || account(t.grootboek).naam)}${t.bon_path ? ' <span title="bon bewaard">🧾</span>' : ''}</div><div class="d">${fmtDate(t.datum)} · <span style="font-family:ui-monospace,Consolas,monospace;">${esc(t.grootboek)}</span> ${esc(account(t.grootboek).naam)} · ${actTag(t.activiteit)}</div></div><div class="bk-amt">${money(t.bedrag)}</div></div>`).join('') : `<div class="bk-empty">${isCost ? 'Nog geen kosten in ' + S.year + '.' : 'Inkomsten uit facturen komen er vanzelf bij zodra je ze op betaald zet. Hier voeg je andere inkomsten toe, zoals prijzengeld of sponsoring.'}</div>`}
+          ${list.length ? list.map((t) => `<div class="bk-row" style="cursor:pointer;" onclick="bkOpenTrans(null,'${t.id}')"><div class="main"><div class="t">${esc(t.leverancier || t.omschrijving || account(t.grootboek).naam)}${t.bon_path ? ' <span title="bon bewaard">🧾</span>' : ''}</div><div class="d">${fmtDate(t.datum)} · <span style="font-family:ui-monospace,Consolas,monospace;">${esc(t.grootboek)}</span> ${esc(account(t.grootboek).naam)} · ${actTag(t.activiteit)}</div></div><div style="text-align:right;"><div class="bk-amt">${money(t.bedrag)}</div>${t.valuta && t.valuta !== 'EUR' ? `<div style="font-size:11px;color:#777;">${moneyCur(t.bedrag_origineel, t.valuta)}</div>` : ''}</div></div>`).join('') : `<div class="bk-empty">${isCost ? 'Nog geen kosten in ' + S.year + '.' : 'Inkomsten uit facturen komen er vanzelf bij zodra je ze op betaald zet. Hier voeg je andere inkomsten toe, zoals prijzengeld of sponsoring.'}</div>`}
         </div>`;
     }
 
@@ -499,6 +500,63 @@
     }
     function bkClose() { document.getElementById('bkSheetRoot').innerHTML = ''; document.body.style.overflow = ''; }
 
+    // ── vreemde valuta ────────────────────────────────────
+    // koersen van de Europese Centrale Bank via frankfurter.dev (gratis, zonder account); alleen valuta en datum worden opgevraagd
+    const CURRENCIES = [['EUR', '€ Euro'], ['NZD', 'NZ$ Nieuw-Zeelandse dollar'], ['AUD', 'A$ Australische dollar'], ['USD', '$ Amerikaanse dollar'], ['GBP', '£ Britse pond'], ['CHF', 'Zwitserse frank'], ['IDR', 'Indonesische roepia'], ['THB', 'Thaise baht'], ['JPY', 'Japanse yen'], ['CAD', 'Canadese dollar'], ['SGD', 'Singaporese dollar'], ['HKD', 'Hongkongse dollar'], ['CNY', 'Chinese yuan'], ['INR', 'Indiase roepie'], ['ZAR', 'Zuid-Afrikaanse rand'], ['MXN', 'Mexicaanse peso'], ['BRL', 'Braziliaanse real'], ['TRY', 'Turkse lira'], ['SEK', 'Zweedse kroon'], ['NOK', 'Noorse kroon'], ['DKK', 'Deense kroon'], ['PLN', 'Poolse zloty'], ['CZK', 'Tsjechische kroon'], ['HUF', 'Hongaarse forint'], ['KRW', 'Zuid-Koreaanse won'], ['PHP', 'Filipijnse peso'], ['MYR', 'Maleisische ringgit']];
+    const rateCache = {};
+    async function fetchRate(cur, date) {
+      if (cur === 'EUR') return 1;
+      const d = date && date <= today() ? date : today();
+      const key = cur + d;
+      if (rateCache[key]) return rateCache[key];
+      const r = await fetch(`https://api.frankfurter.dev/v1/${d}?from=${encodeURIComponent(cur)}&to=EUR`);
+      if (!r.ok) throw new Error('koers niet beschikbaar');
+      const j = await r.json();
+      const rate = j && j.rates && j.rates.EUR;
+      if (!rate) throw new Error('koers niet beschikbaar');
+      rateCache[key] = { rate, date: j.date };
+      return rateCache[key];
+    }
+    function moneyCur(n, cur) {
+      try { return new Intl.NumberFormat('nl-NL', { style: 'currency', currency: cur }).format(Number(n) || 0); } catch (e) { return cur + ' ' + (Number(n) || 0).toFixed(2); }
+    }
+    function lastForeign() { const t = S.trans.find((x) => x.valuta && x.valuta !== 'EUR'); return t ? t.valuta : null; }
+    let fxTimer = null;
+    function bkFx() { clearTimeout(fxTimer); fxTimer = setTimeout(bkFxNow, 250); }
+    async function bkFxNow() {
+      const cur = document.getElementById('txCur').value;
+      const box = document.getElementById('txFx');
+      const lbl = document.getElementById('txBedragLbl');
+      lbl.textContent = cur === 'EUR' ? 'Bedrag (incl. btw)' : `Bedrag in ${cur}`;
+      if (cur === 'EUR') { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      const date = document.getElementById('txDatum').value;
+      const koers = document.getElementById('txKoers');
+      if (koers.dataset.for !== cur + date) {
+        document.getElementById('txFxInfo').textContent = 'Koers ophalen…';
+        try {
+          const r = await fetchRate(cur, date);
+          koers.value = String(r.rate).replace('.', ',');
+          koers.dataset.for = cur + date;
+          koers.dataset.date = r.date;
+        } catch (e) {
+          document.getElementById('txFxInfo').textContent = 'Koers ophalen lukte niet; vul de koers zelf in (1 ' + cur + ' = ? EUR).';
+          bkFxCalc(); return;
+        }
+      }
+      bkFxCalc();
+    }
+    function bkFxCalc() {
+      const cur = document.getElementById('txCur').value;
+      if (cur === 'EUR') return;
+      const amt = parseAmount(document.getElementById('txBedrag').value);
+      const k = parseRate(document.getElementById('txKoers').value);
+      const out = document.getElementById('txFxEur');
+      out.textContent = !isNaN(amt) && k > 0 ? money(Math.round(amt * k * 100) / 100) : '€ –';
+      const kd = document.getElementById('txKoers').dataset.date;
+      if (k > 0) document.getElementById('txFxInfo').textContent = `Koers ECB${kd ? ' van ' + fmtDate(kd) : ''}: 1 ${cur} = ${String(k).replace('.', ',')} EUR. Pas aan als je bank een andere koers rekende.`;
+    }
+
     // ── kosten & inkomsten ────────────────────────────────
     let TX = null; // { id, soort, file, preview, bon_path }
     function bkScan() { document.getElementById('bkScanInput').click(); }
@@ -526,8 +584,16 @@
           </div>
         </div>` : ''}
         <div class="bk-grid2">
-          <div class="field"><label>Bedrag (incl. btw)</label><input id="txBedrag" inputmode="decimal" placeholder="0,00" value="${t ? String(t.bedrag).replace('.', ',') : ''}" /></div>
-          <div class="field"><label>Datum</label><input type="date" id="txDatum" value="${t?.datum || today()}" /></div>
+          <div class="field"><label id="txBedragLbl">Bedrag (incl. btw)</label><input id="txBedrag" inputmode="decimal" placeholder="0,00" oninput="bkFxCalc()" value="${t ? String(t.valuta && t.valuta !== 'EUR' && t.bedrag_origineel != null ? t.bedrag_origineel : t.bedrag).replace('.', ',') : ''}" /></div>
+          <div class="field"><label>Valuta</label><select id="txCur" onchange="bkFx()">${CURRENCIES.map(([c, l]) => `<option value="${c}"${(t?.valuta || 'EUR') === c ? ' selected' : ''}>${c} · ${esc(l)}</option>`).join('')}</select></div>
+        </div>
+        <div class="field"><label>Datum</label><input type="date" id="txDatum" value="${t?.datum || today()}" onchange="bkFx()" /></div>
+        <div id="txFx" class="hidden" style="background:#0f1a05;border:1px solid #2c3d10;border-radius:12px;padding:10px 12px;margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <span style="font-size:12.5px;color:#aaa;">In de boekhouding</span><b id="txFxEur" style="font-size:18px;color:#C8F135;">€ –</b>
+          </div>
+          <div class="field" style="margin:8px 0 4px;"><label>Koers (1 vreemde munt = ? EUR)</label><input id="txKoers" inputmode="decimal" oninput="this.dataset.date='';bkFxCalc()" value="${t?.koers ? String(t.koers).replace('.', ',') : ''}" data-for="${t?.koers ? esc((t.valuta || '') + t.datum) : ''}" /></div>
+          <div id="txFxInfo" style="font-size:11.5px;color:#888;line-height:1.4;"></div>
         </div>
         <div class="field"><label>${soort === 'inkomst' ? 'Toernooi of van wie' : 'Winkel / leverancier'}</label><input id="txLev" list="txLevList" value="${esc(t?.leverancier || '')}" oninput="bkTxVendor(this.value)" /><datalist id="txLevList">${vendors.map((v) => `<option value="${esc(v)}">`).join('')}</datalist></div>
         <div class="field"><label>Omschrijving</label><input id="txOms" value="${esc(t?.omschrijving || '')}" placeholder="${soort === 'inkomst' ? 'bijv. ITF M15 Bali, halve finale' : 'bijv. snaren + bespanning'}" /></div>
@@ -537,6 +603,7 @@
         <button class="bk-btn acc" style="width:100%;padding:13px;font-size:14px;margin-top:6px;" id="txSave" onclick="bkSaveTrans()">Opslaan</button>
         ${t ? `<button class="bk-btn danger" style="width:100%;padding:11px;margin-top:8px;" onclick="bkDelTrans('${t.id}')">Verwijderen</button>` : ''}
         <p id="txMsg"></p>`);
+      bkFxNow();
       if (file) bkTxFile(file);
       if (t?.bon_path && /\.(jpe?g|png|webp)$/i.test(t.bon_path)) {
         supabaseClient.storage.from('bonnetjes').createSignedUrl(t.bon_path, 600).then(({ data }) => {
@@ -575,7 +642,9 @@
         const filled = [];
         const bedrag = document.getElementById('txBedrag');
         if (r.amount && !bedrag.value) { bedrag.value = r.amount.toFixed(2).replace('.', ','); filled.push('bedrag'); }
+        if (r.currency && r.currency !== document.getElementById('txCur').value) { document.getElementById('txCur').value = r.currency; filled.push('valuta ' + r.currency); }
         if (r.date) { document.getElementById('txDatum').value = r.date; filled.push('datum'); }
+        bkFxNow();
         const lev = document.getElementById('txLev');
         if (r.vendor && !lev.value) { lev.value = r.vendor; bkTxVendor(r.vendor); filled.push('winkel'); }
         if (!document.getElementById('txOms').value && r.hint) document.getElementById('txOms').value = r.hint;
@@ -670,13 +739,29 @@
       else if (has(/\b(baanhuur|court\s*(hire|booking|rental)|tennisvereniging|tennispark)\b/i)) { account = '4040'; hint = 'Baanhuur'; }
       const vendorLine = lines.find((l) => /[a-zA-Z]{3,}/.test(l) && !/\b(bon|kassabon|kassa|receipt|welkom|welcome|datum|date|tel|telefoon|phone|www|btw|vat|invoice|factuur|nota|guest|gast|page|pagina)\b/i.test(l) && !/^[\d\s.,:\/-]+$/.test(l));
       const vendor = vendorLine ? vendorLine.replace(/[^\p{L}\p{N}&.' -]/gu, '').trim().slice(0, 60) : null;
-      return { amount, date, vendor, account, hint };
+      // valuta herkennen
+      let currency = null;
+      const code = text.match(/\b(NZD|AUD|USD|GBP|CHF|IDR|THB|JPY|CAD|SGD|HKD|CNY|INR|ZAR|MXN|BRL|TRY|SEK|NOK|DKK|PLN|CZK|HUF|KRW|PHP|MYR|EUR)\b/);
+      if (code) currency = code[1];
+      else if (/NZ\$/.test(text)) currency = 'NZD';
+      else if (/A\$|AU\$/.test(text)) currency = 'AUD';
+      else if (/US\$/.test(text)) currency = 'USD';
+      else if (/£/.test(text)) currency = 'GBP';
+      else if (/\bRp\.?\s?\d/.test(text)) currency = 'IDR';
+      else if (/€/.test(text)) currency = 'EUR';
+      else if (/\b(new zealand|nieuw-zeeland|auckland|wellington|christchurch|queenstown|countdown|new world|pak\s*n\s*save)\b/i.test(text)) currency = 'NZD';
+      else if (/\$/.test(text)) currency = lastForeign() && /D$/.test(lastForeign()) ? lastForeign() : (/Auckland|Pacific\/Auckland/.test(Intl.DateTimeFormat().resolvedOptions().timeZone) ? 'NZD' : 'USD');
+      return { amount, date, vendor, account, hint, currency };
     }
     async function bkSaveTrans() {
       const msg = document.getElementById('txMsg');
-      const bedrag = parseAmount(document.getElementById('txBedrag').value);
+      const orig = parseAmount(document.getElementById('txBedrag').value);
       const datum = document.getElementById('txDatum').value;
-      if (!(bedrag >= 0) || isNaN(bedrag)) return flash(msg, 'Vul een geldig bedrag in.');
+      const valuta = document.getElementById('txCur').value;
+      const koers = valuta === 'EUR' ? null : parseRate(document.getElementById('txKoers').value);
+      if (!(orig >= 0) || isNaN(orig)) return flash(msg, 'Vul een geldig bedrag in.');
+      if (valuta !== 'EUR' && !(koers > 0)) return flash(msg, 'Vul de wisselkoers in.');
+      const bedrag = valuta === 'EUR' ? orig : Math.round(orig * koers * 100) / 100;
       if (!datum) return flash(msg, 'Vul een datum in.');
       const btn = document.getElementById('txSave'); btn.disabled = true; btn.textContent = 'Opslaan…';
       let bon_path = TX.bon_path;
@@ -689,7 +774,7 @@
         bon_path = path;
       }
       const row = {
-        soort: TX.soort, datum, bedrag,
+        soort: TX.soort, datum, bedrag, valuta, bedrag_origineel: valuta === 'EUR' ? null : orig, koers,
         leverancier: document.getElementById('txLev').value.trim() || null,
         omschrijving: document.getElementById('txOms').value.trim() || null,
         grootboek: document.getElementById('txAcc').value,
@@ -933,8 +1018,8 @@
 
     // ── export ────────────────────────────────────────────
     function bkExport() {
-      const rows = [['Datum', 'Soort', 'Grootboek', 'Rekening', 'Activiteit', 'Omschrijving', 'Bedrag', 'Bon']];
-      postings(S.year).slice().reverse().forEach((p) => rows.push([p.datum, p.soort === 'inkomst' ? 'Opbrengst' : 'Kosten', p.code, account(p.code).naam, ACTS[p.act]?.nl || p.act, p.omschr, (p.soort === 'inkomst' ? p.bedrag : -p.bedrag).toFixed(2).replace('.', ','), p.bon ? 'ja' : '']));
+      const rows = [['Datum', 'Soort', 'Grootboek', 'Rekening', 'Activiteit', 'Omschrijving', 'Bedrag EUR', 'Originele valuta', 'Origineel bedrag', 'Koers', 'Bon']];
+      postings(S.year).slice().reverse().forEach((p) => rows.push([p.datum, p.soort === 'inkomst' ? 'Opbrengst' : 'Kosten', p.code, account(p.code).naam, ACTS[p.act]?.nl || p.act, p.omschr, (p.soort === 'inkomst' ? p.bedrag : -p.bedrag).toFixed(2).replace('.', ','), p.valuta && p.valuta !== 'EUR' ? p.valuta : 'EUR', p.valuta && p.valuta !== 'EUR' && p.orig != null ? Number(p.orig).toFixed(2).replace('.', ',') : '', p.koers ? String(p.koers).replace('.', ',') : '', p.bon ? 'ja' : '']));
       const csv = '\ufeff' + rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
       saveFile(new File([csv], `boekhouding-${S.year}.csv`, { type: 'text/csv' }));
     }

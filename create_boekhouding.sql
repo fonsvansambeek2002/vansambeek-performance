@@ -62,6 +62,9 @@ create table if not exists boek_transacties (
   bon_path text,
   created_at timestamptz default now()
 );
+alter table boek_transacties add column if not exists valuta text not null default 'EUR';
+alter table boek_transacties add column if not exists bedrag_origineel numeric(14,2);
+alter table boek_transacties add column if not exists koers numeric(14,6);
 create index if not exists boek_transacties_owner_idx on boek_transacties (owner_id, datum);
 
 alter table boek_settings enable row level security;
