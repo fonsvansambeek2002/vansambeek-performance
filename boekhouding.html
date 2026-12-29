@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Boekhouding · Van Sambeek Performance</title>
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" href="assets/logo.png" />
+  <link rel="apple-touch-icon" href="assets/logo.png" />
+  <link rel="stylesheet" href="assets/app.css" />
+  <style>
+    body { background: #000; }
+    .bk-top { position: sticky; top: 0; z-index: 30; background: rgba(0,0,0,.92); backdrop-filter: blur(8px); border-bottom: 1px solid #1a1a1a; padding: 12px 16px 0; }
+    .bk-top-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .bk-title { flex: 1; font-weight: 800; font-size: 17px; letter-spacing: .01em; }
+    .bk-title small { display: block; font-size: 11px; color: #666; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+    .bk-back { color: #888; font-size: 13px; padding: 6px 10px; border: 1px solid #222; border-radius: 999px; }
+    .bk-year { background: #121212; color: #EEE; border: 1px solid #262626; border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 700; }
+    .bk-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+    .bk-tabs::-webkit-scrollbar { display: none; }
+    .bk-tab { flex: 0 0 auto; background: none; border: 0; color: #777; font-size: 13px; font-weight: 700; padding: 10px 12px; border-bottom: 2px solid transparent; }
+    .bk-tab.active { color: #C8F135; border-bottom-color: #C8F135; }
+    .bk-main { padding: 16px 16px 120px; max-width: 760px; width: 100%; margin: 0 auto; }
+    .bk-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+    .bk-kpi { background: #121212; border: 1px solid #1f1f1f; border-radius: 14px; padding: 14px; }
+    .bk-kpi .l { font-size: 11px; color: #777; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+    .bk-kpi .v { font-size: 22px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .bk-kpi .s { font-size: 11px; color: #666; margin-top: 2px; }
+    .bk-h { font-size: 11px; color: #888; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; margin: 22px 0 10px; display: flex; align-items: center; gap: 8px; }
+    .bk-h .sp { flex: 1; }
+    .bk-card { background: #121212; border: 1px solid #1f1f1f; border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+    .bk-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid #1a1a1a; }
+    .bk-row:first-child { border-top: 0; }
+    .bk-row .main { flex: 1; min-width: 0; }
+    .bk-row .t { font-size: 14px; font-weight: 600; color: #EEE; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bk-row .d { font-size: 12px; color: #777; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bk-amt { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 14px; }
+    .pos { color: #C8F135; } .neg { color: #ff7a7a; }
+    .bk-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; vertical-align: middle; }
+    .bk-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .bk-chip { background: #141414; border: 1px solid #262626; color: #BBB; border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 700; }
+    .bk-chip.active { background: #C8F135; border-color: #C8F135; color: #000; }
+    .bk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #2a2a2a; background: #161616; color: #EEE; border-radius: 999px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; }
+    .bk-btn.acc { background: #C8F135; color: #000; border-color: #C8F135; }
+    .bk-btn.danger { color: #ff7a7a; }
+    .bk-btn:disabled { opacity: .5; }
+    .bk-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; align-items: end; height: 120px; margin-top: 6px; }
+    .bk-bar { display: flex; gap: 2px; align-items: flex-end; height: 100%; }
+    .bk-bar span { flex: 1; border-radius: 3px 3px 0 0; min-height: 1px; }
+    .bk-months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; font-size: 9.5px; color: #555; text-align: center; margin-top: 4px; }
+    .bk-meter { height: 8px; background: #1f1f1f; border-radius: 999px; overflow: hidden; margin: 8px 0 6px; }
+    .bk-meter span { display: block; height: 100%; border-radius: 999px; }
+    .bk-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .bk-table th { text-align: right; font-size: 10.5px; color: #666; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 6px 4px; }
+    .bk-table th:first-child, .bk-table td:first-child { text-align: left; }
+    .bk-table td { text-align: right; padding: 9px 4px; border-top: 1px solid #1a1a1a; font-variant-numeric: tabular-nums; }
+    .bk-table tr.tot td { border-top: 2px solid #333; font-weight: 800; }
+    .bk-acc { cursor: pointer; }
+    .bk-acc .code { font-family: ui-monospace, Consolas, monospace; color: #666; font-size: 12px; margin-right: 6px; }
+    .bk-sub { padding: 2px 0 8px 14px; border-left: 2px solid #222; margin: 0 0 6px 4px; }
+    .bk-fab { position: fixed; right: 16px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 40; background: #C8F135; color: #000; border: 0; border-radius: 999px; padding: 14px 18px; font-weight: 800; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.5); display: flex; align-items: center; gap: 8px; }
+    .bk-sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
+    .bk-sheet { background: #0e0e0e; border: 1px solid #222; border-radius: 18px 18px 0 0; width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto; padding: 18px 16px max(24px, env(safe-area-inset-bottom)); }
+    @media (min-width: 700px) { .bk-sheet-bg { align-items: center; } .bk-sheet { border-radius: 18px; } }
+    .bk-sheet-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .bk-sheet-head h2 { flex: 1; font-size: 18px; }
+    .bk-x { background: #1a1a1a; border: 0; color: #AAA; width: 32px; height: 32px; border-radius: 50%; font-size: 18px; }
+    .bk-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field { margin-bottom: 12px; }
+    .field input, .field select, .field textarea { font-size: 15px; }
+    .bk-line { display: grid; grid-template-columns: 1fr 64px 92px 30px; gap: 6px; align-items: start; margin-bottom: 8px; }
+    .bk-line input { width: 100%; background: #121212; border: 1px solid #262626; border-radius: 9px; padding: 10px; color: #EEE; font-size: 14px; font-family: inherit; }
+    .bk-line .del { background: none; border: 0; color: #777; font-size: 18px; padding-top: 8px; }
+    .bk-bon { display: flex; gap: 10px; align-items: center; background: #121212; border: 1px dashed #333; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+    .bk-bon img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; }
+    .bk-msg { font-size: 13px; margin-top: 8px; }
+    .bk-empty { text-align: center; color: #666; padding: 26px 10px; font-size: 13px; }
+    .bk-lock { min-height: 80vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; padding: 24px; color: #888; }
+    #bkInvoiceRender { position: fixed; left: -10000px; top: 0; }
+    /* factuur */
+    .inv { width: 794px; min-height: 1123px; background: #fff; padding: 68px 68px 60px; position: relative; font-family: "Segoe UI", Arial, sans-serif; color: #1f2a37; font-size: 13px; line-height: 1.5; box-sizing: border-box; }
+    .inv * { box-sizing: border-box; }
+    .inv .top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .inv .logo { width: 150px; height: 158px; background: url("assets/logo.png") -61.6px -53.6px / 274px 274px no-repeat; margin: -6px 0 0 -6px; }
+    .inv h1 { margin: 0; font-size: 40px; letter-spacing: .06em; color: #0f2a4a; font-weight: 700; text-align: right; }
+    .inv .meta { margin-top: 10px; font-size: 12.5px; margin-left: auto; }
+    .inv .meta td { padding: 1px 0 1px 18px; }
+    .inv .meta td:first-child { color: #6b7280; }
+    .inv .bar { height: 4px; background: linear-gradient(90deg, #0f2a4a 0 70%, #5fa83a 70% 100%); margin: 14px 0 22px; border-radius: 2px; }
+    .inv .parties { display: flex; justify-content: space-between; gap: 30px; margin-bottom: 30px; }
+    .inv .label { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #5fa83a; margin-bottom: 6px; }
+    .inv .col { flex: 1; } .inv .right { text-align: right; }
+    .inv strong { color: #0f2a4a; }
+    .inv table.items { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+    .inv table.items th { text-align: left; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #fff; background: #0f2a4a; padding: 9px 12px; }
+    .inv table.items .num { text-align: right; white-space: nowrap; }
+    .inv table.items td { padding: 14px 12px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+    .inv .totals { width: 280px; margin-left: auto; margin-top: 10px; border-collapse: collapse; }
+    .inv .totals td { padding: 6px 12px; } .inv .totals .num { text-align: right; }
+    .inv .totals tr.grand td { border-top: 2px solid #0f2a4a; font-size: 17px; font-weight: 700; color: #0f2a4a; padding-top: 10px; }
+    .inv .vat { margin-top: 6px; text-align: right; font-size: 11px; color: #6b7280; }
+    .inv .pay { margin-top: 34px; background: #f3f7f1; border-left: 4px solid #5fa83a; border-radius: 4px; padding: 14px 18px; }
+    .inv .pay p { margin: 0 0 4px; }
+    .inv .footer { position: absolute; left: 68px; right: 68px; bottom: 52px; border-top: 1px solid #e5e7eb; padding-top: 10px; font-size: 10.5px; color: #6b7280; display: flex; justify-content: space-between; }
+    .inv-preview { overflow: auto; background: #333; border-radius: 12px; padding: 10px; margin-bottom: 12px; }
+    .inv-preview .scale { transform-origin: top left; }
+  </style>
+</head>
+<body>
+  <div id="bkApp" class="hidden">
+    <div class="bk-top">
+      <div class="bk-top-row">
+        <a class="bk-back" href="portal.html">← Portal</a>
+        <div class="bk-title"><small>Alleen voor jou</small>Boekhouding</div>
+        <select class="bk-year" id="bkYear" onchange="bkSetYear(this.value)"></select>
+      </div>
+      <div class="bk-tabs" id="bkTabs"></div>
+    </div>
+    <main class="bk-main" id="bkMain"></main>
+    <button class="bk-fab" id="bkFab" onclick="bkScan()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+      Bon scannen
+    </button>
+  </div>
+  <div id="bkGate" class="bk-lock">Laden…</div>
+  <div id="bkSheetRoot"></div>
+  <div id="bkInvoiceRender"></div>
+  <input type="file" id="bkScanInput" accept="image/*" capture="environment" class="hidden" />
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/supabase-config.js"></script>
+  <script>
+    // ── basis ─────────────────────────────────────────────
+    const ACTS = {
+      coaching: { nl: 'Coaching', c: '#C8F135' },
+      tennis: { nl: 'Tennis', c: '#22d3ee' },
+      algemeen: { nl: 'Algemeen', c: '#a3a3a3' },
+    };
+    // standaard rekeningschema voor een eenmanszaak met coaching én eigen tennisactiviteit
+    const BASE_ACCOUNTS = [
+      { code: '8000', naam: 'Omzet coaching', soort: 'omzet', act: 'coaching' },
+      { code: '8010', naam: 'Omzet portal-abonnementen', soort: 'omzet', act: 'coaching' },
+      { code: '8100', naam: 'Prijzengeld', soort: 'omzet', act: 'tennis' },
+      { code: '8110', naam: 'Sponsoring', soort: 'omzet', act: 'tennis' },
+      { code: '8900', naam: 'Overige opbrengsten', soort: 'omzet', act: 'algemeen' },
+      { code: '4000', naam: 'Reiskosten (auto, OV, vluchten)', soort: 'kosten', act: 'algemeen' },
+      { code: '4010', naam: 'Overnachting & verblijf', soort: 'kosten', act: 'tennis' },
+      { code: '4020', naam: 'Toernooi-inschrijfgeld', soort: 'kosten', act: 'tennis' },
+      { code: '4030', naam: 'Tennismateriaal (rackets, snaren, schoenen, kleding)', soort: 'kosten', act: 'tennis' },
+      { code: '4040', naam: 'Baanhuur & eigen training', soort: 'kosten', act: 'tennis' },
+      { code: '4050', naam: 'Fysio & sportverzorging', soort: 'kosten', act: 'tennis' },
+      { code: '4060', naam: 'Voeding & supplementen', soort: 'kosten', act: 'tennis' },
+      { code: '4070', naam: 'Bondscontributie & licenties', soort: 'kosten', act: 'tennis' },
+      { code: '4200', naam: 'Software & abonnementen', soort: 'kosten', act: 'coaching' },
+      { code: '4210', naam: 'Telefoon & internet', soort: 'kosten', act: 'algemeen' },
+      { code: '4220', naam: 'Website & marketing', soort: 'kosten', act: 'coaching' },
+      { code: '4230', naam: 'Opleiding & cursussen', soort: 'kosten', act: 'coaching' },
+      { code: '4240', naam: 'Coachingmateriaal', soort: 'kosten', act: 'coaching' },
+      { code: '4300', naam: 'Verzekeringen', soort: 'kosten', act: 'algemeen' },
+      { code: '4310', naam: 'Bank- & betaalkosten', soort: 'kosten', act: 'algemeen' },
+      { code: '4320', naam: 'Kantoorkosten', soort: 'kosten', act: 'algemeen' },
+      { code: '4330', naam: 'Representatie & relatiegeschenken', soort: 'kosten', act: 'algemeen' },
+      { code: '4900', naam: 'Overige kosten', soort: 'kosten', act: 'algemeen' },
+    ];
+    const KOR_GRENS = 20000;
+    const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+
+    const S = { user: null, settings: null, facturen: [], trans: [], year: new Date().getFullYear(), tab: 'overzicht', act: 'alle', open: new Set() };
+
+    function esc(v) { return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+    const eur = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' });
+    function money(n) { return eur.format(Number(n) || 0); }
+    function parseAmount(v) {
+      let s = String(v || '').replace(/[€\s]/g, '');
+      if (s.includes(',') ) s = s.replace(/\./g, '').replace(',', '.');
+      const n = parseFloat(s);
+      return isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+    }
+    function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+    function addDays(key, n) { const [y, m, d] = key.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return t.toISOString().slice(0, 10); }
+    function fmtDate(key, long) {
+      if (!key) return '';
+      const [y, m, d] = key.split('-').map(Number);
+      return long ? new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${d} ${MONTHS[m - 1]} ${y}`;
+    }
+    function accounts() { return [...BASE_ACCOUNTS, ...((S.settings && S.settings.extra_rekeningen) || [])].sort((a, b) => a.code.localeCompare(b.code)); }
+    function account(code) { return accounts().find((a) => a.code === code) || { code, naam: 'Onbekende rekening', soort: 'kosten', act: 'algemeen' }; }
+    function actTag(a) { const x = ACTS[a] || ACTS.algemeen; return `<span class="bk-tag" style="background:${x.c}22;color:${x.c};">${x.nl}</span>`; }
+    function flash(el, text, ok) { if (!el) return; el.className = 'bk-msg ' + (ok ? 'success-msg' : 'error-msg'); el.textContent = text; }
+
+    // ── toegang ───────────────────────────────────────────
+    async function bkInit() {
+      const gate = document.getElementById('bkGate');
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (!session) { location.replace('login.html'); return; }
+      S.user = session.user;
+      const { data: prof } = await supabaseClient.from('profiles').select('is_admin').eq('id', S.user.id).single();
+      if (!prof || !prof.is_admin) {
+        gate.innerHTML = '<div style="font-size:40px;">🔒</div><div style="font-weight:700;color:#EEE;">Geen toegang</div><div>Deze pagina is alleen voor de beheerder.</div><a class="bk-btn" href="portal.html" style="margin-top:8px;">Terug naar de portal</a>';
+        return;
+      }
+      const err = await bkLoad();
+      if (err) {
+        gate.innerHTML = `<div style="font-weight:700;color:#EEE;">De boekhouding kon niet geladen worden</div><div style="max-width:420px;">${esc(err)}</div><div style="font-size:12px;">Is de SQL voor de boekhouding al uitgevoerd in Supabase?</div>`;
+        return;
+      }
+      gate.classList.add('hidden');
+      document.getElementById('bkApp').classList.remove('hidden');
+      document.getElementById('bkScanInput').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) bkOpenTrans('uitgave', null, f); });
+      bkRender();
+      if (!S.settings || !S.settings.naam) { S.tab = 'instellingen'; bkRender(); }
+    }
+
+    async function bkLoad() {
+      const [st, fa, tr] = await Promise.all([
+        supabaseClient.from('boek_settings').select('*').eq('owner_id', S.user.id).maybeSingle(),
+        supabaseClient.from('boek_facturen').select('*').eq('owner_id', S.user.id).order('datum', { ascending: false }).order('nummer', { ascending: false }),
+        supabaseClient.from('boek_transacties').select('*').eq('owner_id', S.user.id).order('datum', { ascending: false }).order('created_at', { ascending: false }),
+      ]);
+      const e = st.error || fa.error || tr.error;
+      if (e) return e.message;
+      S.settings = st.data || null;
+      S.facturen = fa.data || [];
+      S.trans = tr.data || [];
+      return null;
+    }
+    async function bkReload() { const e = await bkLoad(); if (e) alert(e); bkRender(); }
+
+    // ── boekingen samenvoegen ─────────────────────────────
+    // betaalde facturen tellen als omzet op de betaaldatum; losse inkomsten en kosten komen uit boek_transacties
+    function postings(year) {
+      const y = String(year);
+      const list = [];
+      S.facturen.filter((f) => f.status === 'betaald').forEach((f) => {
+        const d = f.betaald_op || f.datum;
+        if (d.slice(0, 4) !== y) return;
+        list.push({ datum: d, soort: 'inkomst', code: f.grootboek || '8000', act: f.activiteit || 'coaching', bedrag: Number(f.totaal), omschr: `Factuur ${f.nummer} · ${f.klant_naam}`, src: 'factuur', id: f.id });
+      });
+      S.trans.forEach((t) => {
+        if (t.datum.slice(0, 4) !== y) return;
+        list.push({ datum: t.datum, soort: t.soort, code: t.grootboek, act: t.activiteit, bedrag: Number(t.bedrag), omschr: [t.leverancier, t.omschrijving].filter(Boolean).join(' · ') || account(t.grootboek).naam, src: 'trans', id: t.id, bon: t.bon_path });
+      });
+      return list.sort((a, b) => (a.datum < b.datum ? 1 : -1));
+    }
+    function sums(list) {
+      const omzet = list.filter((p) => p.soort === 'inkomst').reduce((s, p) => s + p.bedrag, 0);
+      const kosten = list.filter((p) => p.soort === 'uitgave').reduce((s, p) => s + p.bedrag, 0);
+      return { omzet, kosten, res: omzet - kosten };
+    }
+    function isOverdue(f) { return f.status === 'verzonden' && f.vervaldatum && f.vervaldatum < today(); }
+
+    // ── render ────────────────────────────────────────────
+    const TABS = [['overzicht', 'Overzicht'], ['grootboek', 'Grootboek'], ['facturen', 'Facturen'], ['kosten', 'Kosten'], ['inkomsten', 'Inkomsten'], ['instellingen', 'Instellingen']];
+    function bkSetYear(y) { S.year = Number(y); bkRender(); }
+    function bkTab(t) { S.tab = t; bkRender(); window.scrollTo(0, 0); }
+    function bkAct(a) { S.act = a; bkRender(); }
+    function actChips() {
+      return `<div class="bk-chips">${[['alle', 'Alles'], ...Object.entries(ACTS).map(([k, v]) => [k, v.nl])].map(([k, l]) => `<button class="bk-chip${S.act === k ? ' active' : ''}" onclick="bkAct('${k}')">${l}</button>`).join('')}</div>`;
+    }
+    function bkRender() {
+      const years = new Set([new Date().getFullYear(), S.year]);
+      S.facturen.forEach((f) => { years.add(Number(f.datum.slice(0, 4))); if (f.betaald_op) years.add(Number(f.betaald_op.slice(0, 4))); });
+      S.trans.forEach((t) => years.add(Number(t.datum.slice(0, 4))));
+      document.getElementById('bkYear').innerHTML = [...years].sort((a, b) => b - a).map((y) => `<option value="${y}"${y === S.year ? ' selected' : ''}>${y}</option>`).join('');
+      document.getElementById('bkTabs').innerHTML = TABS.map(([k, l]) => `<button class="bk-tab${S.tab === k ? ' active' : ''}" onclick="bkTab('${k}')">${l}</button>`).join('');
+      const main = document.getElementById('bkMain');
+      main.innerHTML = ({ overzicht: rOverzicht, grootboek: rGrootboek, facturen: rFacturen, kosten: () => rTrans('uitgave'), inkomsten: () => rTrans('inkomst'), instellingen: rInstellingen })[S.tab]();
+    }
+
+    function rOverzicht() {
+      const list = postings(S.year);
+      const t = sums(list);
+      const open = S.facturen.filter((f) => f.status === 'verzonden');
+      const openSum = open.reduce((s, f) => s + Number(f.totaal), 0);
+      const overdue = open.filter(isOverdue);
+      const concept = S.facturen.filter((f) => f.status === 'concept').length;
+
+      // per maand
+      const months = Array.from({ length: 12 }, () => ({ in: 0, out: 0 }));
+      list.forEach((p) => { const m = Number(p.datum.slice(5, 7)) - 1; if (p.soort === 'inkomst') months[m].in += p.bedrag; else months[m].out += p.bedrag; });
+      const max = Math.max(1, ...months.map((m) => Math.max(m.in, m.out)));
+
+      // per activiteit
+      const actRows = Object.entries(ACTS).map(([k, v]) => { const s = sums(list.filter((p) => p.act === k)); return { k, v, ...s }; });
+
+      // kosten per rekening
+      const byAcc = {};
+      list.filter((p) => p.soort === 'uitgave').forEach((p) => { byAcc[p.code] = (byAcc[p.code] || 0) + p.bedrag; });
+      const topAcc = Object.entries(byAcc).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const korPct = Math.min(100, (t.omzet / KOR_GRENS) * 100);
+
+      return `
+        <div class="bk-kpis">
+          <div class="bk-kpi"><div class="l">Omzet ${S.year}</div><div class="v pos">${money(t.omzet)}</div><div class="s">betaalde facturen + inkomsten</div></div>
+          <div class="bk-kpi"><div class="l">Kosten ${S.year}</div><div class="v neg">${money(t.kosten)}</div><div class="s">${list.filter((p) => p.soort === 'uitgave').length} boekingen</div></div>
+          <div class="bk-kpi"><div class="l">Resultaat</div><div class="v" style="color:${t.res >= 0 ? '#EEE' : '#ff7a7a'};">${money(t.res)}</div><div class="s">omzet min kosten</div></div>
+          <div class="bk-kpi" onclick="bkTab('facturen')" style="cursor:pointer;"><div class="l">Openstaand</div><div class="v" style="color:${overdue.length ? '#ffb347' : '#EEE'};">${money(openSum)}</div><div class="s">${open.length} ${open.length === 1 ? 'factuur' : 'facturen'}${overdue.length ? ` · <span style="color:#ffb347;">${overdue.length} te laat</span>` : ''}${concept ? ` · ${concept} concept` : ''}</div></div>
+        </div>
+
+        <div class="bk-h">Per activiteit</div>
+        <div class="bk-card">
+          <table class="bk-table">
+            <tr><th></th><th>Omzet</th><th>Kosten</th><th>Resultaat</th></tr>
+            ${actRows.map((r) => `<tr><td>${actTag(r.k)}</td><td>${money(r.omzet)}</td><td>${money(r.kosten)}</td><td style="color:${r.res >= 0 ? '#EEE' : '#ff7a7a'};">${money(r.res)}</td></tr>`).join('')}
+            <tr class="tot"><td>Totaal</td><td>${money(t.omzet)}</td><td>${money(t.kosten)}</td><td>${money(t.res)}</td></tr>
+          </table>
+          <p class="muted" style="font-size:11.5px;margin-top:10px;line-height:1.5;">Coaching en je eigen tennis vallen onder hetzelfde bedrijf. Hier zie je per onderdeel wat het oplevert en kost; 'Algemeen' zijn gedeelde kosten zoals telefoon en verzekering.</p>
+        </div>
+
+        <div class="bk-h">Per maand <span class="sp"></span><span style="color:#C8F135;text-transform:none;letter-spacing:0;">■ in</span><span style="color:#ff7a7a;text-transform:none;letter-spacing:0;">■ uit</span></div>
+        <div class="bk-card">
+          <div class="bk-bars">${months.map((m) => `<div class="bk-bar" title="in ${money(m.in)} · uit ${money(m.out)}"><span style="height:${(m.in / max) * 100}%;background:#C8F135;"></span><span style="height:${(m.out / max) * 100}%;background:#ff7a7a;"></span></div>`).join('')}</div>
+          <div class="bk-months">${MONTHS.map((m) => `<div>${m}</div>`).join('')}</div>
+        </div>
+
+        <div class="bk-h">Grootste kostenposten</div>
+        <div class="bk-card">
+          ${topAcc.length ? topAcc.map(([code, v]) => `<div class="bk-row"><div class="main"><div class="t"><span style="font-family:ui-monospace,Consolas,monospace;color:#666;font-size:12px;">${esc(code)}</span> ${esc(account(code).naam)}</div><div class="bk-meter" style="margin:6px 0 0;"><span style="width:${(v / topAcc[0][1]) * 100}%;background:#ff7a7a;"></span></div></div><div class="bk-amt">${money(v)}</div></div>`).join('') : '<div class="bk-empty">Nog geen kosten in ' + S.year + '. Scan je eerste bon met de knop rechtsonder.</div>'}
+        </div>
+
+        <div class="bk-h">Kleineondernemersregeling</div>
+        <div class="bk-card">
+          <div style="display:flex;justify-content:space-between;font-size:13px;"><span>Omzet ${S.year}</span><span><b>${money(t.omzet)}</b> / ${money(KOR_GRENS)}</span></div>
+          <div class="bk-meter"><span style="width:${korPct}%;background:${korPct > 85 ? '#ffb347' : '#C8F135'};"></span></div>
+          <p class="muted" style="font-size:11.5px;line-height:1.5;">Met de KOR reken je geen btw zolang je omzet onder de ${money(KOR_GRENS)} per jaar blijft. Kom je in de buurt, overleg dan op tijd met je boekhouder.</p>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
+          <button class="bk-btn" onclick="bkExport()">⬇ Exporteer ${S.year} (Excel/CSV)</button>
+        </div>`;
+    }
+
+    function rGrootboek() {
+      const all = postings(S.year);
+      const list = S.act === 'alle' ? all : all.filter((p) => p.act === S.act);
+      const group = (soort) => {
+        const accs = accounts().filter((a) => a.soort === soort);
+        const ps = list.filter((p) => (p.soort === 'inkomst' ? 'omzet' : 'kosten') === soort);
+        const used = new Set(ps.map((p) => p.code));
+        const rows = accs.filter((a) => used.has(a.code));
+        // boekingen op een rekening die niet (meer) in het schema staat
+        [...used].filter((c) => !accs.some((a) => a.code === c)).forEach((c) => rows.push(account(c)));
+        const total = ps.reduce((s, p) => s + p.bedrag, 0);
+        return `
+          <div class="bk-h">${soort === 'omzet' ? 'Opbrengsten (8000-serie)' : 'Kosten (4000-serie)'}<span class="sp"></span><span class="${soort === 'omzet' ? 'pos' : 'neg'}" style="letter-spacing:0;">${money(total)}</span></div>
+          <div class="bk-card">
+            ${rows.length ? rows.map((a) => {
+              const mine = ps.filter((p) => p.code === a.code);
+              const sum = mine.reduce((s, p) => s + p.bedrag, 0);
+              const key = soort + a.code;
+              const open = S.open.has(key);
+              return `<div class="bk-row bk-acc" onclick="bkToggleAcc('${key}')"><div class="main"><div class="t"><span class="code">${esc(a.code)}</span>${esc(a.naam)}</div><div class="d">${mine.length} ${mine.length === 1 ? 'boeking' : 'boekingen'}</div></div><div class="bk-amt">${money(sum)}</div><span style="color:#555;">${open ? '▾' : '▸'}</span></div>
+                ${open ? `<div class="bk-sub">${mine.map((p) => `<div class="bk-row" style="padding:8px 0;"><div class="main"><div class="t" style="font-size:13px;">${esc(p.omschr)}</div><div class="d">${fmtDate(p.datum)} · ${actTag(p.act)}${p.bon ? ' · 🧾' : ''}</div></div><div class="bk-amt" style="font-size:13px;">${money(p.bedrag)}</div>${p.src === 'trans' ? `<button class="bk-btn" style="padding:4px 9px;font-size:11px;" onclick="event.stopPropagation();bkOpenTrans(null,'${p.id}')">Open</button>` : `<button class="bk-btn" style="padding:4px 9px;font-size:11px;" onclick="event.stopPropagation();bkViewInvoice('${p.id}')">Open</button>`}</div>`).join('')}</div>` : ''}`;
+            }).join('') : '<div class="bk-empty">Geen boekingen.</div>'}
+          </div>`;
+      };
+      const t = sums(list);
+      const open = S.facturen.filter((f) => f.status === 'verzonden');
+      return `
+        ${actChips()}
+        <div class="bk-card" style="display:flex;justify-content:space-between;align-items:center;">
+          <div><div class="muted" style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;">Resultaat ${S.year}${S.act !== 'alle' ? ' · ' + ACTS[S.act].nl : ''}</div><div style="font-size:22px;font-weight:800;margin-top:2px;">${money(t.res)}</div></div>
+          <div style="text-align:right;font-size:12px;color:#888;line-height:1.6;">in <span class="pos">${money(t.omzet)}</span><br>uit <span class="neg">${money(t.kosten)}</span></div>
+        </div>
+        ${group('omzet')}
+        ${group('kosten')}
+        <div class="bk-h">1300 Debiteuren (openstaande facturen)<span class="sp"></span><span style="letter-spacing:0;">${money(open.reduce((s, f) => s + Number(f.totaal), 0))}</span></div>
+        <div class="bk-card">${open.length ? open.map((f) => invRow(f)).join('') : '<div class="bk-empty">Alles is betaald.</div>'}</div>
+        <p class="muted" style="font-size:11.5px;line-height:1.5;margin-top:10px;">Tik op een rekening om de boekingen te zien. Eigen rekeningen voeg je toe bij Instellingen.</p>`;
+    }
+    function bkToggleAcc(k) { if (S.open.has(k)) S.open.delete(k); else S.open.add(k); bkRender(); }
+
+    function invStatus(f) {
+      if (f.status === 'betaald') return '<span class="bk-tag" style="background:#C8F13522;color:#C8F135;">Betaald</span>';
+      if (isOverdue(f)) return '<span class="bk-tag" style="background:#ffb34722;color:#ffb347;">Te laat</span>';
+      if (f.status === 'verzonden') return '<span class="bk-tag" style="background:#3b82f622;color:#7fb0ff;">Verzonden</span>';
+      return '<span class="bk-tag" style="background:#ffffff14;color:#aaa;">Concept</span>';
+    }
+    function invRow(f) {
+      return `<div class="bk-row" style="cursor:pointer;" onclick="bkViewInvoice('${f.id}')"><div class="main"><div class="t">${esc(f.klant_naam)}</div><div class="d">${esc(f.nummer)} · ${fmtDate(f.datum)} ${invStatus(f)}</div></div><div class="bk-amt">${money(f.totaal)}</div></div>`;
+    }
+    function rFacturen() {
+      const y = String(S.year);
+      const list = S.facturen.filter((f) => f.datum.slice(0, 4) === y || f.status !== 'betaald');
+      const groups = [
+        ['Openstaand', list.filter((f) => f.status === 'verzonden')],
+        ['Concepten', list.filter((f) => f.status === 'concept')],
+        [`Betaald in ${S.year}`, list.filter((f) => f.status === 'betaald' && (f.betaald_op || f.datum).slice(0, 4) === y)],
+      ];
+      return `
+        <button class="bk-btn acc" style="width:100%;padding:13px;font-size:14px;" onclick="bkEditInvoice()">+ Nieuwe factuur</button>
+        ${groups.map(([title, fs]) => fs.length ? `<div class="bk-h">${title}<span class="sp"></span><span style="letter-spacing:0;">${money(fs.reduce((s, f) => s + Number(f.totaal), 0))}</span></div><div class="bk-card">${fs.map(invRow).join('')}</div>` : '').join('')}
+        ${list.length ? '' : '<div class="bk-empty" style="margin-top:20px;">Nog geen facturen. Maak je eerste factuur met de knop hierboven.</div>'}`;
+    }
+
+    function rTrans(soort) {
+      const y = String(S.year);
+      let list = S.trans.filter((t) => t.soort === soort && t.datum.slice(0, 4) === y);
+      if (S.act !== 'alle') list = list.filter((t) => t.activiteit === S.act);
+      const total = list.reduce((s, t) => s + Number(t.bedrag), 0);
+      const isCost = soort === 'uitgave';
+      return `
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          ${isCost ? '<button class="bk-btn acc" style="flex:1;padding:12px;" onclick="bkScan()">📷 Bon scannen</button>' : ''}
+          <button class="bk-btn" style="flex:1;padding:12px;" onclick="bkOpenTrans('${soort}')">+ ${isCost ? 'Kosten handmatig' : 'Inkomst toevoegen'}</button>
+        </div>
+        ${actChips()}
+        <div class="bk-h">${isCost ? 'Kosten' : 'Losse inkomsten'} ${S.year}<span class="sp"></span><span class="${isCost ? 'neg' : 'pos'}" style="letter-spacing:0;">${money(total)}</span></div>
+        <div class="bk-card">
+          ${list.length ? list.map((t) => `<div class="bk-row" style="cursor:pointer;" onclick="bkOpenTrans(null,'${t.id}')"><div class="main"><div class="t">${esc(t.leverancier || t.omschrijving || account(t.grootboek).naam)}${t.bon_path ? ' <span title="bon bewaard">🧾</span>' : ''}</div><div class="d">${fmtDate(t.datum)} · <span style="font-family:ui-monospace,Consolas,monospace;">${esc(t.grootboek)}</span> ${esc(account(t.grootboek).naam)} · ${actTag(t.activiteit)}</div></div><div class="bk-amt">${money(t.bedrag)}</div></div>`).join('') : `<div class="bk-empty">${isCost ? 'Nog geen kosten in ' + S.year + '.' : 'Inkomsten uit facturen komen er vanzelf bij zodra je ze op betaald zet. Hier voeg je andere inkomsten toe, zoals prijzengeld of sponsoring.'}</div>`}
+        </div>`;
+    }
+
+    function rInstellingen() {
+      const s = S.settings || {};
+      const f = (id, label, val, ph = '', type = 'text') => `<div class="field"><label>${label}</label><input type="${type}" id="st_${id}" value="${esc(val ?? '')}" placeholder="${esc(ph)}" /></div>`;
+      const extra = s.extra_rekeningen || [];
+      return `
+        ${!s.naam ? '<div class="bk-card" style="border-color:#C8F13555;"><b>Welkom in je boekhouding.</b><p class="muted" style="margin-top:4px;line-height:1.5;">Vul eerst je bedrijfsgegevens in. Die komen op elke factuur.</p></div>' : ''}
+        <div class="bk-h">Bedrijfsgegevens (voor op je facturen)</div>
+        <div class="bk-card">
+          ${f('bedrijfsnaam', 'Bedrijfsnaam', s.bedrijfsnaam)}
+          ${f('naam', 'Jouw naam', s.naam)}
+          ${f('adres', 'Straat en huisnummer', s.adres)}
+          ${f('postcode_plaats', 'Postcode en plaats', s.postcode_plaats)}
+          <div class="bk-grid2">${f('email', 'E-mail', s.email, '', 'email')}${f('telefoon', 'Telefoon', s.telefoon)}</div>
+          <div class="bk-grid2">${f('kvk', 'KvK-nummer', s.kvk)}${f('betaaltermijn', 'Betaaltermijn (dagen)', s.betaaltermijn ?? 14, '', 'number')}</div>
+          ${f('iban', 'IBAN', s.iban)}
+          ${f('iban_naam', 'Ten name van', s.iban_naam)}
+          ${f('btw_tekst', 'Btw-zin op factuur', s.btw_tekst ?? 'Vrijgesteld van btw op grond van de kleineondernemersregeling (KOR).')}
+          <button class="bk-btn acc" style="width:100%;padding:12px;" id="stSave" onclick="bkSaveSettings()">Opslaan</button>
+          <p id="stMsg"></p>
+        </div>
+
+        <div class="bk-h">Eigen grootboekrekeningen</div>
+        <div class="bk-card">
+          ${extra.length ? extra.map((a, i) => `<div class="bk-row"><div class="main"><div class="t"><span class="code" style="font-family:ui-monospace,Consolas,monospace;color:#666;">${esc(a.code)}</span> ${esc(a.naam)}</div><div class="d">${a.soort === 'omzet' ? 'Opbrengst' : 'Kosten'} · ${actTag(a.act)}</div></div><button class="bk-btn danger" style="padding:4px 10px;" onclick="bkDelAccount(${i})">×</button></div>`).join('') : '<p class="muted" style="font-size:12px;">Het standaardschema hieronder dekt de meeste posten. Mis je er een, voeg hem hier toe.</p>'}
+          <div class="bk-grid2" style="margin-top:12px;">
+            <div class="field"><label>Nummer</label><input id="naCode" placeholder="bijv. 4080" inputmode="numeric" /></div>
+            <div class="field"><label>Soort</label><select id="naSoort"><option value="kosten">Kosten</option><option value="omzet">Opbrengst</option></select></div>
+          </div>
+          <div class="field"><label>Naam</label><input id="naNaam" placeholder="bijv. Stringer & bespanning" /></div>
+          <div class="field"><label>Standaard activiteit</label><select id="naAct">${Object.entries(ACTS).map(([k, v]) => `<option value="${k}">${v.nl}</option>`).join('')}</select></div>
+          <button class="bk-btn" onclick="bkAddAccount()">+ Rekening toevoegen</button>
+          <p id="naMsg"></p>
+        </div>
+
+        <div class="bk-h">Standaard rekeningschema</div>
+        <div class="bk-card">${BASE_ACCOUNTS.map((a) => `<div class="bk-row" style="padding:7px 0;"><div class="main"><div class="t" style="font-size:13px;"><span style="font-family:ui-monospace,Consolas,monospace;color:#666;">${a.code}</span> ${esc(a.naam)}</div></div>${actTag(a.act)}</div>`).join('')}</div>
+        <p class="muted" style="font-size:11.5px;line-height:1.5;margin-top:12px;">Alleen jouw account kan deze gegevens zien: de database geeft ze niet aan klanten, andere beheerders of bezoekers. Of kosten voor je eigen tennis aftrekbaar zijn, hangt af van je situatie; bespreek dat met je boekhouder.</p>`;
+    }
+
+    async function bkSaveSettings() {
+      const g = (id) => document.getElementById('st_' + id).value.trim();
+      const row = { owner_id: S.user.id, bedrijfsnaam: g('bedrijfsnaam'), naam: g('naam'), adres: g('adres'), postcode_plaats: g('postcode_plaats'), email: g('email'), telefoon: g('telefoon'), kvk: g('kvk'), iban: g('iban'), iban_naam: g('iban_naam'), btw_tekst: g('btw_tekst'), betaaltermijn: parseInt(g('betaaltermijn'), 10) || 14, extra_rekeningen: (S.settings && S.settings.extra_rekeningen) || [], updated_at: new Date().toISOString() };
+      const btn = document.getElementById('stSave'); btn.disabled = true;
+      const { data, error } = await supabaseClient.from('boek_settings').upsert(row).select().single();
+      btn.disabled = false;
+      if (error) return flash(document.getElementById('stMsg'), 'Opslaan mislukt: ' + error.message);
+      S.settings = data;
+      flash(document.getElementById('stMsg'), 'Opgeslagen.', true);
+    }
+    async function bkSaveExtra(list) {
+      const { data, error } = await supabaseClient.from('boek_settings').upsert({ owner_id: S.user.id, ...(S.settings || {}), extra_rekeningen: list }).select().single();
+      if (error) { alert('Opslaan mislukt: ' + error.message); return false; }
+      S.settings = data; return true;
+    }
+    async function bkAddAccount() {
+      const code = document.getElementById('naCode').value.trim();
+      const naam = document.getElementById('naNaam').value.trim();
+      const msg = document.getElementById('naMsg');
+      if (!/^\d{3,5}$/.test(code) || !naam) return flash(msg, 'Vul een nummer (3 tot 5 cijfers) en een naam in.');
+      if (accounts().some((a) => a.code === code)) return flash(msg, 'Dit nummer bestaat al.');
+      const list = [...((S.settings && S.settings.extra_rekeningen) || []), { code, naam, soort: document.getElementById('naSoort').value, act: document.getElementById('naAct').value }];
+      if (await bkSaveExtra(list)) bkRender();
+    }
+    async function bkDelAccount(i) {
+      const list = [...((S.settings && S.settings.extra_rekeningen) || [])];
+      const a = list[i];
+      if (S.trans.some((t) => t.grootboek === a.code) && !confirm(`Er staan boekingen op ${a.code}. Die blijven bestaan, maar de rekening verdwijnt uit de keuzelijst. Doorgaan?`)) return;
+      list.splice(i, 1);
+      if (await bkSaveExtra(list)) bkRender();
+    }
+
+    // ── sheet ─────────────────────────────────────────────
+    function sheet(title, body) {
+      document.getElementById('bkSheetRoot').innerHTML = `<div class="bk-sheet-bg" onclick="if(event.target===this)bkClose()"><div class="bk-sheet"><div class="bk-sheet-head"><h2>${title}</h2><button class="bk-x" onclick="bkClose()" aria-label="Sluiten">×</button></div>${body}</div></div>`;
+      document.body.style.overflow = 'hidden';
+    }
+    function bkClose() { document.getElementById('bkSheetRoot').innerHTML = ''; document.body.style.overflow = ''; }
+
+    // ── kosten & inkomsten ────────────────────────────────
+    let TX = null; // { id, soort, file, preview, bon_path }
+    function bkScan() { document.getElementById('bkScanInput').click(); }
+    function accOptions(soort, sel) {
+      const want = soort === 'inkomst' ? 'omzet' : 'kosten';
+      return accounts().filter((a) => a.soort === want).map((a) => `<option value="${a.code}"${a.code === sel ? ' selected' : ''}>${a.code} · ${esc(a.naam)}</option>`).join('');
+    }
+    function bkOpenTrans(soort, id, file) {
+      const t = id ? S.trans.find((x) => x.id === id) : null;
+      soort = t ? t.soort : soort;
+      const first = accounts().find((a) => a.soort === (soort === 'inkomst' ? 'omzet' : 'kosten'));
+      TX = { id: t?.id || null, soort, file: null, preview: null, bon_path: t?.bon_path || null };
+      const vendors = [...new Set(S.trans.filter((x) => x.soort === soort && x.leverancier).map((x) => x.leverancier))];
+      sheet(t ? (soort === 'inkomst' ? 'Inkomst' : 'Kosten') : (soort === 'inkomst' ? 'Inkomst toevoegen' : 'Kosten toevoegen'), `
+        ${soort === 'uitgave' ? `<div class="bk-bon" id="txBon">
+          <div id="txBonImg" style="width:64px;height:64px;border-radius:8px;background:#1a1a1a;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">🧾</div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:700;" id="txBonTitle">${t?.bon_path ? 'Bon bewaard' : 'Nog geen bon'}</div>
+            <div style="font-size:11.5px;color:#777;" id="txBonSub">${t?.bon_path ? 'Tik op Bekijk om de bon te openen.' : 'Maak een foto; bedrag, datum en winkel worden automatisch uitgelezen.'}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <label class="bk-btn" style="cursor:pointer;">📷 ${t?.bon_path ? 'Vervang' : 'Foto'}<input type="file" accept="image/*,application/pdf" class="hidden" onchange="bkTxFile(this.files[0]);this.value=''"></label>
+            ${t?.bon_path ? `<button class="bk-btn" onclick="bkViewBon('${esc(t.bon_path)}')">Bekijk</button>` : ''}
+          </div>
+        </div>` : ''}
+        <div class="bk-grid2">
+          <div class="field"><label>Bedrag (incl. btw)</label><input id="txBedrag" inputmode="decimal" placeholder="0,00" value="${t ? String(t.bedrag).replace('.', ',') : ''}" /></div>
+          <div class="field"><label>Datum</label><input type="date" id="txDatum" value="${t?.datum || today()}" /></div>
+        </div>
+        <div class="field"><label>${soort === 'inkomst' ? 'Van wie' : 'Winkel / leverancier'}</label><input id="txLev" list="txLevList" value="${esc(t?.leverancier || '')}" oninput="bkTxVendor(this.value)" /><datalist id="txLevList">${vendors.map((v) => `<option value="${esc(v)}">`).join('')}</datalist></div>
+        <div class="field"><label>Omschrijving</label><input id="txOms" value="${esc(t?.omschrijving || '')}" placeholder="${soort === 'inkomst' ? 'bijv. prijzengeld ITF Bali' : 'bijv. snaren + bespanning'}" /></div>
+        <div class="field"><label>Grootboekrekening</label><select id="txAcc" onchange="bkTxAcc(this.value)">${accOptions(soort, t?.grootboek || first.code)}</select></div>
+        <span class="muted" style="font-size:12px;display:block;margin-bottom:6px;">Activiteit</span>
+        <div class="bk-chips" id="txAct">${Object.entries(ACTS).map(([k, v]) => `<button type="button" class="bk-chip${(t?.activiteit || first.act) === k ? ' active' : ''}" data-act="${k}" onclick="bkTxSetAct('${k}')">${v.nl}</button>`).join('')}</div>
+        <button class="bk-btn acc" style="width:100%;padding:13px;font-size:14px;margin-top:6px;" id="txSave" onclick="bkSaveTrans()">Opslaan</button>
+        ${t ? `<button class="bk-btn danger" style="width:100%;padding:11px;margin-top:8px;" onclick="bkDelTrans('${t.id}')">Verwijderen</button>` : ''}
+        <p id="txMsg"></p>`);
+      if (file) bkTxFile(file);
+      if (t?.bon_path && /\.(jpe?g|png|webp)$/i.test(t.bon_path)) {
+        supabaseClient.storage.from('bonnetjes').createSignedUrl(t.bon_path, 600).then(({ data }) => {
+          const box = document.getElementById('txBonImg');
+          if (data && box) box.innerHTML = `<img src="${esc(data.signedUrl)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px;">`;
+        });
+      }
+    }
+    function bkTxSetAct(k) { document.querySelectorAll('#txAct .bk-chip').forEach((c) => c.classList.toggle('active', c.dataset.act === k)); }
+    function bkTxAcc(code) { bkTxSetAct(account(code).act); }
+    // dezelfde winkel als eerder → zelfde rekening en activiteit voorstellen
+    function bkTxVendor(v) {
+      if (TX.id) return;
+      const prev = S.trans.find((x) => x.soort === TX.soort && x.leverancier && x.leverancier.toLowerCase() === v.trim().toLowerCase());
+      if (prev) { document.getElementById('txAcc').value = prev.grootboek; bkTxSetAct(prev.activiteit); }
+    }
+    async function bkTxFile(file) {
+      if (!file) return;
+      TX.file = file;
+      const title = document.getElementById('txBonTitle');
+      const sub = document.getElementById('txBonSub');
+      const box = document.getElementById('txBonImg');
+      if (file.type === 'application/pdf') {
+        title.textContent = file.name; sub.textContent = 'PDF wordt bewaard bij deze boeking.'; box.textContent = '📄';
+        return;
+      }
+      try { TX.file = await shrinkImage(file); } catch (e) { TX.file = file; }
+      TX.preview = URL.createObjectURL(TX.file);
+      box.innerHTML = `<img src="${TX.preview}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px;">`;
+      title.textContent = 'Bon uitlezen…';
+      sub.textContent = 'Eerste keer duurt dit iets langer.';
+      try {
+        const r = await ocrReceipt(TX.file, (p) => { sub.textContent = `Tekst herkennen… ${Math.round(p * 100)}%`; });
+        const filled = [];
+        const bedrag = document.getElementById('txBedrag');
+        if (r.amount && !bedrag.value) { bedrag.value = r.amount.toFixed(2).replace('.', ','); filled.push('bedrag'); }
+        if (r.date) { document.getElementById('txDatum').value = r.date; filled.push('datum'); }
+        const lev = document.getElementById('txLev');
+        if (r.vendor && !lev.value) { lev.value = r.vendor; bkTxVendor(r.vendor); filled.push('winkel'); }
+        title.textContent = filled.length ? 'Bon uitgelezen' : 'Bon bewaard';
+        sub.textContent = filled.length ? `Ingevuld: ${filled.join(', ')}. Controleer even of het klopt.` : 'Kon geen bedrag vinden; vul het zelf in.';
+      } catch (e) {
+        title.textContent = 'Bon bewaard';
+        sub.textContent = 'Automatisch uitlezen lukte niet; vul de gegevens zelf in.';
+      }
+    }
+    function shrinkImage(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const max = 1800;
+          const k = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob((b) => (b ? resolve(new File([b], 'bon.jpg', { type: 'image/jpeg' })) : reject()), 'image/jpeg', 0.82);
+        };
+        img.onerror = reject;
+        img.src = URL.createObjectURL(file);
+      });
+    }
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        if (document.querySelector(`script[src="${src}"]`)) return resolve();
+        const s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = reject; document.head.appendChild(s);
+      });
+    }
+    async function ocrReceipt(file, onProgress) {
+      await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+      const { data } = await Tesseract.recognize(file, 'nld+eng', { logger: (m) => { if (m.status === 'recognizing text' && onProgress) onProgress(m.progress); } });
+      return parseReceipt(data.text || '');
+    }
+    // haalt totaalbedrag, datum en winkelnaam uit de herkende tekst van een kassabon
+    function parseReceipt(text) {
+      const lines = text.split(/\n/).map((l) => l.trim()).filter(Boolean);
+      const amt = (s) => { const m = s.match(/(\d{1,5}(?:[.\s]\d{3})*[.,]\d{2})(?!\d)/g); return m ? m.map((x) => parseAmount(x.replace(/\s/g, ''))).filter((n) => n > 0 && n < 100000) : []; };
+      let amount = null;
+      const keys = /(totaal|total|te betalen|bedrag|pin|betaald|amount|summe|eur)/i;
+      for (const l of lines) { if (keys.test(l) && !/subtota|btw|vat|tax|korting|wisselgeld|change/i.test(l)) { const a = amt(l); if (a.length) { amount = Math.max(amount || 0, ...a); } } }
+      if (!amount) { const all = lines.flatMap(amt); if (all.length) amount = Math.max(...all); }
+      let date = null;
+      const dm = text.match(/(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
+      if (dm) {
+        let [, d, m, y] = dm.map(Number);
+        if (y < 100) y += 2000;
+        if (d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 2000 && y <= 2100) date = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      } else {
+        const iso = text.match(/(20\d{2})-(\d{2})-(\d{2})/);
+        if (iso) date = iso[0];
+      }
+      if (date && date > today()) date = null;
+      const vendorLine = lines.find((l) => /[a-zA-Z]{3,}/.test(l) && !/bon|kassa|receipt|welkom|welcome|datum|date|tel|www|btw/i.test(l));
+      const vendor = vendorLine ? vendorLine.replace(/[^\p{L}\p{N}&.' -]/gu, '').trim().slice(0, 60) : null;
+      return { amount, date, vendor };
+    }
+    async function bkSaveTrans() {
+      const msg = document.getElementById('txMsg');
+      const bedrag = parseAmount(document.getElementById('txBedrag').value);
+      const datum = document.getElementById('txDatum').value;
+      if (!(bedrag >= 0) || isNaN(bedrag)) return flash(msg, 'Vul een geldig bedrag in.');
+      if (!datum) return flash(msg, 'Vul een datum in.');
+      const btn = document.getElementById('txSave'); btn.disabled = true; btn.textContent = 'Opslaan…';
+      let bon_path = TX.bon_path;
+      if (TX.file) {
+        const ext = TX.file.type === 'application/pdf' ? 'pdf' : 'jpg';
+        const path = `${S.user.id}/${datum.slice(0, 4)}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const up = await supabaseClient.storage.from('bonnetjes').upload(path, TX.file, { contentType: TX.file.type || 'image/jpeg' });
+        if (up.error) { btn.disabled = false; btn.textContent = 'Opslaan'; return flash(msg, 'Bon uploaden mislukt: ' + up.error.message); }
+        if (TX.bon_path) supabaseClient.storage.from('bonnetjes').remove([TX.bon_path]);
+        bon_path = path;
+      }
+      const row = {
+        soort: TX.soort, datum, bedrag,
+        leverancier: document.getElementById('txLev').value.trim() || null,
+        omschrijving: document.getElementById('txOms').value.trim() || null,
+        grootboek: document.getElementById('txAcc').value,
+        activiteit: document.querySelector('#txAct .bk-chip.active')?.dataset.act || 'algemeen',
+        bon_path,
+      };
+      const q = TX.id ? supabaseClient.from('boek_transacties').update(row).eq('id', TX.id) : supabaseClient.from('boek_transacties').insert(row);
+      const { error } = await q;
+      if (error) { btn.disabled = false; btn.textContent = 'Opslaan'; return flash(msg, 'Opslaan mislukt: ' + error.message); }
+      bkClose();
+      await bkReload();
+    }
+    async function bkDelTrans(id) {
+      const t = S.trans.find((x) => x.id === id);
+      if (!confirm('Deze boeking verwijderen' + (t?.bon_path ? ', inclusief de bon' : '') + '? Dit kan niet ongedaan worden.')) return;
+      const { error } = await supabaseClient.from('boek_transacties').delete().eq('id', id);
+      if (error) return alert(error.message);
+      if (t?.bon_path) await supabaseClient.storage.from('bonnetjes').remove([t.bon_path]);
+      bkClose();
+      await bkReload();
+    }
+    async function bkViewBon(path) {
+      const { data, error } = await supabaseClient.storage.from('bonnetjes').createSignedUrl(path, 600);
+      if (error) return alert(error.message);
+      window.open(data.signedUrl, '_blank', 'noopener');
+    }
+
+    // ── facturen ──────────────────────────────────────────
+    let INV = null;
+    function nextNumber(dateKey) {
+      const y = dateKey.slice(0, 4);
+      const nums = S.facturen.filter((f) => f.nummer.startsWith(y + '-')).map((f) => parseInt(f.nummer.slice(5), 10)).filter((n) => !isNaN(n));
+      return `${y}-${String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, '0')}`;
+    }
+    function bkEditInvoice(id) {
+      if (!S.settings || !S.settings.naam || !S.settings.iban) { alert('Vul eerst je bedrijfsgegevens en IBAN in bij Instellingen.'); bkTab('instellingen'); return; }
+      const f = id ? S.facturen.find((x) => x.id === id) : null;
+      const d = f?.datum || today();
+      INV = { id: f?.id || null, regels: f ? JSON.parse(JSON.stringify(f.regels || [])) : [{ oms: '', sub: '', aantal: 1, prijs: '' }] };
+      const clients = {};
+      S.facturen.forEach((x) => { if (!clients[x.klant_naam]) clients[x.klant_naam] = x; });
+      window.__bkClients = clients;
+      sheet(f ? `Factuur ${esc(f.nummer)} bewerken` : 'Nieuwe factuur', `
+        <div class="bk-grid2">
+          <div class="field"><label>Factuurnummer</label><input id="ivNr" value="${esc(f?.nummer || nextNumber(d))}" /></div>
+          <div class="field"><label>Factuurdatum</label><input type="date" id="ivDatum" value="${d}" /></div>
+        </div>
+        <div class="field"><label>Klant</label><input id="ivKlant" list="ivKlantList" value="${esc(f?.klant_naam || '')}" oninput="bkInvClient(this.value)" placeholder="Naam klant of ouder" /><datalist id="ivKlantList">${Object.keys(clients).map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div>
+        <div class="field"><label>Adres klant</label><textarea id="ivAdres" style="min-height:62px;" placeholder="Straat 1&#10;1234 AB Plaats">${esc(f?.klant_adres || '')}</textarea></div>
+        <div class="bk-grid2">
+          <div class="field"><label>E-mail klant</label><input type="email" id="ivEmail" value="${esc(f?.klant_email || '')}" /></div>
+          <div class="field"><label>Betalen binnen (dagen)</label><input type="number" id="ivTermijn" value="${f?.vervaldatum ? Math.max(0, Math.round((Date.parse(f.vervaldatum) - Date.parse(f.datum)) / 864e5)) : (S.settings.betaaltermijn || 14)}" /></div>
+        </div>
+        <span class="muted" style="font-size:12px;display:block;margin-bottom:6px;">Regels <span style="color:#555;">· omschrijving, aantal, prijs</span></span>
+        <div id="ivLines"></div>
+        <button class="bk-btn" style="margin-bottom:14px;" onclick="bkInvAddLine()">+ Regel</button>
+        <div class="bk-grid2">
+          <div class="field"><label>Grootboekrekening</label><select id="ivAcc">${accOptions('inkomst', f?.grootboek || '8000')}</select></div>
+          <div class="field"><label>Activiteit</label><select id="ivAct">${Object.entries(ACTS).map(([k, v]) => `<option value="${k}"${(f?.activiteit || 'coaching') === k ? ' selected' : ''}>${v.nl}</option>`).join('')}</select></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0 14px;font-size:15px;"><span class="muted">Totaal</span><b id="ivTotal">€ 0,00</b></div>
+        <button class="bk-btn acc" style="width:100%;padding:13px;font-size:14px;" id="ivSave" onclick="bkSaveInvoice()">Opslaan en bekijken</button>
+        <p id="ivMsg"></p>`);
+      bkInvLines();
+    }
+    function bkInvClient(name) {
+      const c = window.__bkClients[name];
+      if (!c) return;
+      const a = document.getElementById('ivAdres'), e = document.getElementById('ivEmail');
+      if (!a.value) a.value = c.klant_adres || '';
+      if (!e.value) e.value = c.klant_email || '';
+    }
+    function bkInvLines() {
+      document.getElementById('ivLines').innerHTML = INV.regels.map((r, i) => `
+        <div class="bk-line">
+          <div><input placeholder="Omschrijving" value="${esc(r.oms)}" oninput="INV.regels[${i}].oms=this.value" /><input placeholder="Toelichting (optioneel)" value="${esc(r.sub || '')}" oninput="INV.regels[${i}].sub=this.value" style="margin-top:4px;font-size:12.5px;padding:8px 10px;" /></div>
+          <input inputmode="decimal" value="${esc(r.aantal)}" oninput="INV.regels[${i}].aantal=this.value;bkInvTotal()" aria-label="Aantal" />
+          <input inputmode="decimal" placeholder="€" value="${esc(String(r.prijs).replace('.', ','))}" oninput="INV.regels[${i}].prijs=this.value;bkInvTotal()" aria-label="Prijs" />
+          <button class="del" onclick="INV.regels.splice(${i},1);if(!INV.regels.length)INV.regels.push({oms:'',sub:'',aantal:1,prijs:''});bkInvLines()" aria-label="Regel verwijderen">×</button>
+        </div>`).join('');
+      bkInvTotal();
+    }
+    function bkInvAddLine() { INV.regels.push({ oms: '', sub: '', aantal: 1, prijs: '' }); bkInvLines(); }
+    function lineTotal(r) { const a = parseAmount(r.aantal), p = parseAmount(r.prijs); return isNaN(a) || isNaN(p) ? 0 : Math.round(a * p * 100) / 100; }
+    function bkInvTotal() { document.getElementById('ivTotal').textContent = money(INV.regels.reduce((s, r) => s + lineTotal(r), 0)); }
+    async function bkSaveInvoice() {
+      const msg = document.getElementById('ivMsg');
+      const nummer = document.getElementById('ivNr').value.trim();
+      const datum = document.getElementById('ivDatum').value;
+      const klant = document.getElementById('ivKlant').value.trim();
+      const regels = INV.regels.filter((r) => r.oms.trim()).map((r) => ({ oms: r.oms.trim(), sub: (r.sub || '').trim(), aantal: parseAmount(r.aantal) || 0, prijs: parseAmount(r.prijs) || 0 }));
+      if (!nummer || !datum || !klant) return flash(msg, 'Vul factuurnummer, datum en klant in.');
+      if (!regels.length) return flash(msg, 'Voeg minstens één regel met omschrijving toe.');
+      if (S.facturen.some((f) => f.nummer === nummer && f.id !== INV.id)) return flash(msg, 'Dit factuurnummer bestaat al.');
+      const row = {
+        nummer, datum, vervaldatum: addDays(datum, parseInt(document.getElementById('ivTermijn').value, 10) || 0),
+        klant_naam: klant, klant_adres: document.getElementById('ivAdres').value.trim() || null, klant_email: document.getElementById('ivEmail').value.trim() || null,
+        regels, totaal: Math.round(regels.reduce((s, r) => s + r.aantal * r.prijs, 0) * 100) / 100,
+        grootboek: document.getElementById('ivAcc').value, activiteit: document.getElementById('ivAct').value,
+      };
+      const btn = document.getElementById('ivSave'); btn.disabled = true;
+      const res = INV.id ? await supabaseClient.from('boek_facturen').update(row).eq('id', INV.id).select().single() : await supabaseClient.from('boek_facturen').insert(row).select().single();
+      if (res.error) { btn.disabled = false; return flash(msg, 'Opslaan mislukt: ' + res.error.message); }
+      await bkReload();
+      bkViewInvoice(res.data.id);
+    }
+
+    function invoiceHtml(f) {
+      const s = S.settings || {};
+      const lines = (f.regels || []).map((r) => `<tr><td><strong>${esc(r.oms)}</strong>${r.sub ? `<br><span style="color:#6b7280;font-size:12px;">${esc(r.sub)}</span>` : ''}</td><td class="num">${esc(String(r.aantal).replace('.', ','))}</td><td class="num">${money(r.prijs)}</td><td class="num">${money(r.aantal * r.prijs)}</td></tr>`).join('');
+      const fromLines = [s.naam, s.adres, s.postcode_plaats, s.email, s.telefoon, s.kvk ? 'KvK: ' + s.kvk : ''].filter(Boolean).map(esc).join('<br>');
+      return `<div class="inv">
+        <div class="top"><div class="logo" role="img" aria-label="${esc(s.bedrijfsnaam || '')}"></div>
+          <div><h1>FACTUUR</h1><table class="meta">
+            <tr><td>Factuurnummer</td><td><strong>${esc(f.nummer)}</strong></td></tr>
+            <tr><td>Factuurdatum</td><td>${fmtDate(f.datum, true)}</td></tr>
+            ${f.vervaldatum ? `<tr><td>Vervaldatum</td><td>${fmtDate(f.vervaldatum, true)}</td></tr>` : ''}
+          </table></div></div>
+        <div class="bar"></div>
+        <div class="parties">
+          <div class="col"><div class="label">Factuur aan</div><strong>${esc(f.klant_naam)}</strong>${f.klant_adres ? '<br>' + esc(f.klant_adres).replace(/\n/g, '<br>') : ''}</div>
+          <div class="col right"><div class="label">Van</div><strong>${esc(s.bedrijfsnaam || '')}</strong><br>${fromLines}</div>
+        </div>
+        <table class="items"><thead><tr><th>Omschrijving</th><th class="num">Aantal</th><th class="num">Prijs</th><th class="num">Bedrag</th></tr></thead><tbody>${lines}</tbody></table>
+        <table class="totals">
+          <tr><td>Subtotaal</td><td class="num">${money(f.totaal)}</td></tr>
+          <tr><td>Btw</td><td class="num">${money(0)}</td></tr>
+          <tr class="grand"><td>Totaal</td><td class="num">${money(f.totaal)}</td></tr>
+        </table>
+        ${s.btw_tekst ? `<div class="vat">${esc(s.btw_tekst)}</div>` : ''}
+        <div class="pay"><div class="label" style="margin-bottom:8px;">Betaling</div>
+          <p>Graag het totaalbedrag van <strong>${money(f.totaal)}</strong>${f.vervaldatum ? ` vóór <strong>${fmtDate(f.vervaldatum, true)}</strong>` : ''} overmaken naar:</p>
+          <p>IBAN <strong>${esc(s.iban || '')}</strong>${s.iban_naam ? ` t.n.v. <strong>${esc(s.iban_naam)}</strong>` : ''}</p>
+        </div>
+        <div class="footer"><span>${esc(s.bedrijfsnaam || '')} · <span style="color:#5fa83a;">The Road to Growth</span></span><span>vansambeek-performance.nl</span></div>
+      </div>`;
+    }
+
+    function bkViewInvoice(id) {
+      const f = S.facturen.find((x) => x.id === id);
+      if (!f) return;
+      const scale = Math.min(1, (Math.min(window.innerWidth, 640) - 54) / 794);
+      sheet(`Factuur ${esc(f.nummer)}`, `
+        <div style="display:flex;align-items:center;gap:8px;margin:-6px 0 12px;">${invStatus(f)}<span class="muted" style="font-size:12px;">${f.status === 'betaald' ? 'Betaald op ' + fmtDate(f.betaald_op) : f.verzonden_op ? 'Verzonden op ' + fmtDate(f.verzonden_op) : 'Nog niet verzonden'}</span></div>
+        <div class="inv-preview"><div style="width:${794 * scale}px;height:${1123 * scale}px;overflow:hidden;"><div class="scale" style="transform:scale(${scale});">${invoiceHtml(f)}</div></div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button class="bk-btn acc" style="padding:12px;" id="ivSend" onclick="bkSendInvoice('${f.id}')">✉ Versturen</button>
+          <button class="bk-btn" style="padding:12px;" id="ivPdf" onclick="bkDownloadInvoice('${f.id}')">⬇ PDF</button>
+          ${f.status !== 'betaald' ? `<button class="bk-btn" style="padding:12px;" onclick="bkMarkPaid('${f.id}')">✓ Betaald</button>` : `<button class="bk-btn" style="padding:12px;" onclick="bkMarkUnpaid('${f.id}')">Toch niet betaald</button>`}
+          <button class="bk-btn" style="padding:12px;" onclick="bkEditInvoice('${f.id}')">Bewerken</button>
+        </div>
+        ${f.status === 'betaald' ? `<div class="field" style="margin-top:12px;"><label>Betaaldatum</label><input type="date" value="${f.betaald_op || ''}" onchange="bkSetPaidDate('${f.id}', this.value)" /></div>` : ''}
+        <button class="bk-btn danger" style="width:100%;padding:11px;margin-top:10px;" onclick="bkDelInvoice('${f.id}')">Factuur verwijderen</button>
+        <p id="ivViewMsg"></p>`);
+    }
+    async function invoicePdf(f) {
+      await loadScript('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js');
+      const holder = document.getElementById('bkInvoiceRender');
+      holder.innerHTML = invoiceHtml(f);
+      // wachten tot het logo geladen is
+      await new Promise((r) => { const i = new Image(); i.onload = r; i.onerror = r; i.src = 'assets/logo.png'; });
+      const blob = await html2pdf().set({ margin: 0, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'px', format: [794, 1123], orientation: 'portrait', hotfixes: ['px_scaling'] } }).from(holder.firstElementChild).outputPdf('blob');
+      holder.innerHTML = '';
+      const safe = f.klant_naam.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      return new File([blob], `Factuur-${f.nummer}-${safe}.pdf`, { type: 'application/pdf' });
+    }
+    function saveFile(file) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file); a.download = file.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+    async function bkDownloadInvoice(id) {
+      const f = S.facturen.find((x) => x.id === id);
+      const btn = document.getElementById('ivPdf'); btn.disabled = true; btn.textContent = 'Maken…';
+      try { saveFile(await invoicePdf(f)); } catch (e) { alert('PDF maken mislukt: ' + e.message); }
+      btn.disabled = false; btn.textContent = '⬇ PDF';
+    }
+    async function bkSendInvoice(id) {
+      const f = S.facturen.find((x) => x.id === id);
+      const s = S.settings || {};
+      const btn = document.getElementById('ivSend'); btn.disabled = true; btn.textContent = 'PDF maken…';
+      const subject = `Factuur ${f.nummer} – ${s.bedrijfsnaam || ''}`.trim();
+      const body = `Beste ${f.klant_naam.split(' ')[0]},\n\nIn de bijlage vind je factuur ${f.nummer} van ${money(f.totaal)}${f.vervaldatum ? `, te betalen vóór ${fmtDate(f.vervaldatum, true)}` : ''}.\n\nGraag overmaken naar ${s.iban || ''}${s.iban_naam ? ' t.n.v. ' + s.iban_naam : ''}.\n\nMet sportieve groet,\n${s.naam || ''}\n${s.bedrijfsnaam || ''}`;
+      let sent = false;
+      try {
+        const file = await invoicePdf(f);
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          // telefoon: kies Mail of WhatsApp, de PDF zit er al aan vast
+          try { await navigator.share({ files: [file], title: subject, text: body }); sent = true; } catch (e) { if (e.name !== 'AbortError') throw e; }
+        } else {
+          // computer: PDF downloaden en een mail openen; sleep de PDF erin als bijlage
+          saveFile(file);
+          location.href = `mailto:${encodeURIComponent(f.klant_email || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+          sent = confirm('De PDF is gedownload en je mailprogramma is geopend. Voeg de PDF toe als bijlage.\n\nMarkeren als verzonden?');
+        }
+      } catch (e) { alert('Versturen mislukt: ' + e.message); }
+      btn.disabled = false; btn.textContent = '✉ Versturen';
+      if (sent && f.status === 'concept') {
+        await supabaseClient.from('boek_facturen').update({ status: 'verzonden', verzonden_op: today() }).eq('id', f.id);
+        await bkReload(); bkViewInvoice(f.id);
+      }
+    }
+    async function bkMarkPaid(id) {
+      const { error } = await supabaseClient.from('boek_facturen').update({ status: 'betaald', betaald_op: today() }).eq('id', id);
+      if (error) return alert(error.message);
+      await bkReload(); bkViewInvoice(id);
+    }
+    async function bkMarkUnpaid(id) {
+      const f = S.facturen.find((x) => x.id === id);
+      const { error } = await supabaseClient.from('boek_facturen').update({ status: f.verzonden_op ? 'verzonden' : 'concept', betaald_op: null }).eq('id', id);
+      if (error) return alert(error.message);
+      await bkReload(); bkViewInvoice(id);
+    }
+    async function bkSetPaidDate(id, d) {
+      if (!d) return;
+      const { error } = await supabaseClient.from('boek_facturen').update({ betaald_op: d }).eq('id', id);
+      if (error) return alert(error.message);
+      await bkReload();
+    }
+    async function bkDelInvoice(id) {
+      const f = S.facturen.find((x) => x.id === id);
+      if (!confirm(`Factuur ${f.nummer} verwijderen? Dit kan niet ongedaan worden.${f.status !== 'concept' ? '\n\nLet op: een verzonden factuur verwijder je normaal niet; maak liever een creditfactuur.' : ''}`)) return;
+      const { error } = await supabaseClient.from('boek_facturen').delete().eq('id', id);
+      if (error) return alert(error.message);
+      bkClose(); await bkReload();
+    }
+
+    // ── export ────────────────────────────────────────────
+    function bkExport() {
+      const rows = [['Datum', 'Soort', 'Grootboek', 'Rekening', 'Activiteit', 'Omschrijving', 'Bedrag', 'Bon']];
+      postings(S.year).slice().reverse().forEach((p) => rows.push([p.datum, p.soort === 'inkomst' ? 'Opbrengst' : 'Kosten', p.code, account(p.code).naam, ACTS[p.act]?.nl || p.act, p.omschr, (p.soort === 'inkomst' ? p.bedrag : -p.bedrag).toFixed(2).replace('.', ','), p.bon ? 'ja' : '']));
+      const csv = '\ufeff' + rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+      saveFile(new File([csv], `boekhouding-${S.year}.csv`, { type: 'text/csv' }));
+    }
+
+    bkInit();
+  </script>
+</body>
+</html>
