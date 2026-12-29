@@ -406,10 +406,15 @@
       return `
         <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
           ${isCost ? '<button class="bk-btn acc" style="flex:1;padding:12px;" onclick="bkScan()">📷 Bon scannen</button><button class="bk-btn acc" style="flex:1;padding:12px;" onclick="bkUpload()">📄 Factuur (PDF)</button>' : ''}
-          <button class="bk-btn" style="flex:1;padding:12px;" onclick="bkOpenTrans('${soort}')">+ ${isCost ? 'Kosten handmatig' : 'Inkomst toevoegen'}</button>
+          <button class="bk-btn" style="flex:1;padding:12px;" onclick="bkOpenTrans('${soort}')">+ ${isCost ? 'Kosten handmatig' : 'Prijzengeld toevoegen'}</button>
         </div>
         ${actChips()}
-        <div class="bk-h">${isCost ? 'Kosten' : 'Losse inkomsten'} ${S.year}<span class="sp"></span><span class="${isCost ? 'neg' : 'pos'}" style="letter-spacing:0;">${money(total)}</span></div>
+        ${isCost ? '' : (() => {
+          const paid = S.facturen.filter((f) => f.status === 'betaald' && (f.betaald_op || f.datum).slice(0, 4) === y && (S.act === 'alle' || (f.activiteit || 'coaching') === S.act));
+          return `<div class="bk-h">Betaalde facturen ${S.year}<span class="sp"></span><span class="pos" style="letter-spacing:0;">${money(paid.reduce((s, f) => s + invExcl(f), 0))}</span></div>
+          <div class="bk-card">${paid.length ? paid.map(invRow).join('') : '<div class="bk-empty">Nog geen betaalde facturen. Zet een factuur op betaald bij Facturen, dan telt hij hier mee.</div>'}</div>`;
+        })()}
+        <div class="bk-h">${isCost ? 'Kosten' : 'Prijzengeld en overige inkomsten'} ${S.year}<span class="sp"></span><span class="${isCost ? 'neg' : 'pos'}" style="letter-spacing:0;">${money(total)}</span></div>
         <div class="bk-card">
           ${list.length ? list.map((t) => `<div class="bk-row" style="cursor:pointer;" onclick="bkOpenTrans(null,'${t.id}')"><div class="main"><div class="t">${esc(t.leverancier || t.omschrijving || account(t.grootboek).naam)}${t.bon_path ? ' <span title="bon bewaard">🧾</span>' : ''}</div><div class="d">${fmtDate(t.datum)} · <span style="font-family:ui-monospace,Consolas,monospace;">${esc(t.grootboek)}</span> ${esc(account(t.grootboek).naam)} · ${actTag(t.activiteit)}</div></div><div class="bk-amt">${money(t.bedrag)}</div></div>`).join('') : `<div class="bk-empty">${isCost ? 'Nog geen kosten in ' + S.year + '.' : 'Inkomsten uit facturen komen er vanzelf bij zodra je ze op betaald zet. Hier voeg je andere inkomsten toe, zoals prijzengeld of sponsoring.'}</div>`}
         </div>`;
@@ -505,10 +510,10 @@
     function bkOpenTrans(soort, id, file) {
       const t = id ? S.trans.find((x) => x.id === id) : null;
       soort = t ? t.soort : soort;
-      const first = accounts().find((a) => a.soort === (soort === 'inkomst' ? 'omzet' : 'kosten'));
+      const first = soort === 'inkomst' ? account('8100') : accounts().find((a) => a.soort === 'kosten');
       TX = { id: t?.id || null, soort, file: null, preview: null, bon_path: t?.bon_path || null };
       const vendors = [...new Set(S.trans.filter((x) => x.soort === soort && x.leverancier).map((x) => x.leverancier))];
-      sheet(t ? (soort === 'inkomst' ? 'Inkomst' : 'Kosten') : (soort === 'inkomst' ? 'Inkomst toevoegen' : 'Kosten toevoegen'), `
+      sheet(t ? (soort === 'inkomst' ? 'Inkomst' : 'Kosten') : (soort === 'inkomst' ? 'Prijzengeld toevoegen' : 'Kosten toevoegen'), `
         ${soort === 'uitgave' ? `<div class="bk-bon" id="txBon">
           <div id="txBonImg" style="width:64px;height:64px;border-radius:8px;background:#1a1a1a;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">🧾</div>
           <div style="flex:1;min-width:0;">
@@ -524,8 +529,8 @@
           <div class="field"><label>Bedrag (incl. btw)</label><input id="txBedrag" inputmode="decimal" placeholder="0,00" value="${t ? String(t.bedrag).replace('.', ',') : ''}" /></div>
           <div class="field"><label>Datum</label><input type="date" id="txDatum" value="${t?.datum || today()}" /></div>
         </div>
-        <div class="field"><label>${soort === 'inkomst' ? 'Van wie' : 'Winkel / leverancier'}</label><input id="txLev" list="txLevList" value="${esc(t?.leverancier || '')}" oninput="bkTxVendor(this.value)" /><datalist id="txLevList">${vendors.map((v) => `<option value="${esc(v)}">`).join('')}</datalist></div>
-        <div class="field"><label>Omschrijving</label><input id="txOms" value="${esc(t?.omschrijving || '')}" placeholder="${soort === 'inkomst' ? 'bijv. prijzengeld ITF Bali' : 'bijv. snaren + bespanning'}" /></div>
+        <div class="field"><label>${soort === 'inkomst' ? 'Toernooi of van wie' : 'Winkel / leverancier'}</label><input id="txLev" list="txLevList" value="${esc(t?.leverancier || '')}" oninput="bkTxVendor(this.value)" /><datalist id="txLevList">${vendors.map((v) => `<option value="${esc(v)}">`).join('')}</datalist></div>
+        <div class="field"><label>Omschrijving</label><input id="txOms" value="${esc(t?.omschrijving || '')}" placeholder="${soort === 'inkomst' ? 'bijv. ITF M15 Bali, halve finale' : 'bijv. snaren + bespanning'}" /></div>
         <div class="field"><label>Grootboekrekening</label><select id="txAcc" onchange="bkTxAcc(this.value)">${accOptions(soort, t?.grootboek || first.code)}</select></div>
         <span class="muted" style="font-size:12px;display:block;margin-bottom:6px;">Activiteit</span>
         <div class="bk-chips" id="txAct">${Object.entries(ACTS).map(([k, v]) => `<button type="button" class="bk-chip${(t?.activiteit || first.act) === k ? ' active' : ''}" data-act="${k}" onclick="bkTxSetAct('${k}')">${v.nl}</button>`).join('')}</div>
