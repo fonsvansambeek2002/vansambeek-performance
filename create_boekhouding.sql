@@ -46,6 +46,7 @@ create table if not exists boek_facturen (
   created_at timestamptz default now(),
   unique (owner_id, nummer)
 );
+alter table boek_facturen add column if not exists speler_naam text;
 alter table boek_facturen add column if not exists btw_pct numeric(5,2) not null default 0;
 create index if not exists boek_facturen_owner_idx on boek_facturen (owner_id, datum);
 

@@ -179,7 +179,7 @@
     const MONTHS_LONG = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
     const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 
-    const S = { user: null, settings: null, facturen: [], trans: [], year: new Date().getFullYear(), tab: 'overzicht', act: 'alle', month: 0, open: new Set() };
+    const S = { spelers: [], user: null, settings: null, facturen: [], trans: [], year: new Date().getFullYear(), tab: 'overzicht', act: 'alle', month: 0, open: new Set() };
 
     function esc(v) { return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
     const eur = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' });
@@ -237,6 +237,8 @@
       S.settings = st.data || null;
       S.facturen = fa.data || [];
       S.trans = tr.data || [];
+      // namen van spelers uit de portal, voor het invullen van facturen
+      try { const pl = await supabaseClient.from('profiles').select('full_name').eq('is_admin', false).order('full_name'); S.spelers = (pl.data || []).map((p) => p.full_name).filter(Boolean); } catch (e) { S.spelers = []; }
       return null;
     }
     async function bkReload() { const e = await bkLoad(); if (e) alert(e); bkRender(); }
@@ -479,7 +481,7 @@
       return '<span class="bk-tag" style="background:#ffffff14;color:#aaa;">Concept</span>';
     }
     function invRow(f) {
-      return `<div class="bk-row" style="cursor:pointer;" onclick="bkViewInvoice('${f.id}')"><div class="main"><div class="t">${esc(f.klant_naam)}</div><div class="d">${esc(f.nummer)} · ${fmtDate(f.datum)} ${invStatus(f)}</div></div><div class="bk-amt">${money(f.totaal)}</div></div>`;
+      return `<div class="bk-row" style="cursor:pointer;" onclick="bkViewInvoice('${f.id}')"><div class="main"><div class="t">${esc(f.speler_naam || f.klant_naam)}${f.speler_naam && f.speler_naam !== f.klant_naam ? ` <span style="color:#666;font-weight:500;font-size:12px;">· aan ${esc(f.klant_naam)}</span>` : ''}</div><div class="d">${esc(f.nummer)} · ${fmtDate(f.datum)} ${invStatus(f)}</div></div><div class="bk-amt">${money(f.totaal)}</div></div>`;
     }
     function rFacturen() {
       const y = String(S.year);
@@ -926,11 +928,14 @@
           <div class="field"><label>Factuurnummer</label><input id="ivNr" value="${esc(f?.nummer || nextNumber(d))}" /></div>
           <div class="field"><label>Factuurdatum</label><input type="date" id="ivDatum" value="${d}" /></div>
         </div>
-        <div class="field"><label>Klant</label><input id="ivKlant" list="ivKlantList" value="${esc(f?.klant_naam || '')}" oninput="bkInvClient(this.value)" placeholder="Naam klant of ouder" /><datalist id="ivKlantList">${Object.keys(clients).map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div>
-        <div class="field"><label>Adres klant</label><textarea id="ivAdres" style="min-height:62px;" placeholder="Straat 1&#10;1234 AB Plaats">${esc(f?.klant_adres || '')}</textarea></div>
+        <div class="field"><label>Speler <span style="color:#555;">· voor wie is de coaching</span></label><input id="ivSpeler" list="ivSpelerList" value="${esc(f?.speler_naam || '')}" oninput="bkInvPlayer(this.value)" placeholder="Naam van de speler" /><datalist id="ivSpelerList">${[...new Set([...S.spelers, ...S.facturen.map((x) => x.speler_naam).filter(Boolean)])].map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div>
+        <div style="border-left:2px solid #262626;padding-left:12px;margin-bottom:6px;">
+        <div class="field"><label>Factuur aan <span style="color:#555;">· meestal een ouder</span></label><input id="ivKlant" list="ivKlantList" value="${esc(f?.klant_naam || '')}" oninput="bkInvClient(this.value)" placeholder="Naam ouder of verzorger" /><datalist id="ivKlantList">${Object.keys(clients).map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div>
+        <div class="field"><label>Adres</label><textarea id="ivAdres" style="min-height:62px;" placeholder="Straat 1&#10;1234 AB Plaats">${esc(f?.klant_adres || '')}</textarea></div>
         <div class="bk-grid2">
-          <div class="field"><label>E-mail klant</label><input type="email" id="ivEmail" value="${esc(f?.klant_email || '')}" /></div>
+          <div class="field"><label>E-mail ouder</label><input type="email" id="ivEmail" value="${esc(f?.klant_email || '')}" /></div>
           <div class="field"><label>Betalen binnen (dagen)</label><input type="number" id="ivTermijn" value="${f?.vervaldatum ? Math.max(0, Math.round((Date.parse(f.vervaldatum) - Date.parse(f.datum)) / 864e5)) : (S.settings.betaaltermijn || 14)}" /></div>
+        </div>
         </div>
         <div class="field"><label>Btw-tarief</label><select id="ivBtw" onchange="bkInvTotal()">${[[0, '0% · vrijgesteld (KOR)'], [9, '9%'], [21, '21%']].map(([v, l]) => `<option value="${v}"${Number(f?.btw_pct ?? 0) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <span class="muted" style="font-size:12px;display:block;margin-bottom:6px;">Regels <span style="color:#555;" id="ivLineHint">· omschrijving, aantal, prijs</span></span>
@@ -944,6 +949,14 @@
         <button class="bk-btn acc" style="width:100%;padding:13px;font-size:14px;" id="ivSave" onclick="bkSaveInvoice()">Opslaan en bekijken</button>
         <p id="ivMsg"></p>`);
       bkInvLines();
+    }
+    function bkInvPlayer(name) {
+      const prev = S.facturen.find((x) => x.speler_naam && x.speler_naam.toLowerCase() === name.trim().toLowerCase());
+      if (!prev) return;
+      const k = document.getElementById('ivKlant'), a = document.getElementById('ivAdres'), e = document.getElementById('ivEmail');
+      if (!k.value) k.value = prev.klant_naam || '';
+      if (!a.value) a.value = prev.klant_adres || '';
+      if (!e.value) e.value = prev.klant_email || '';
     }
     function bkInvClient(name) {
       const c = window.__bkClients[name];
@@ -983,11 +996,12 @@
       const datum = document.getElementById('ivDatum').value;
       const klant = document.getElementById('ivKlant').value.trim();
       const regels = INV.regels.filter((r) => r.oms.trim()).map((r) => ({ oms: r.oms.trim(), sub: (r.sub || '').trim(), aantal: parseAmount(r.aantal) || 0, prijs: parseAmount(r.prijs) || 0 }));
-      if (!nummer || !datum || !klant) return flash(msg, 'Vul factuurnummer, datum en klant in.');
+      if (!nummer || !datum || !klant) return flash(msg, 'Vul factuurnummer, datum en aan wie de factuur is in.');
       if (!regels.length) return flash(msg, 'Voeg minstens één regel met omschrijving toe.');
       if (S.facturen.some((f) => f.nummer === nummer && f.id !== INV.id)) return flash(msg, 'Dit factuurnummer bestaat al.');
       const row = {
         nummer, datum, vervaldatum: addDays(datum, parseInt(document.getElementById('ivTermijn').value, 10) || 0),
+        speler_naam: document.getElementById('ivSpeler').value.trim() || null,
         klant_naam: klant, klant_adres: document.getElementById('ivAdres').value.trim() || null, klant_email: document.getElementById('ivEmail').value.trim() || null,
         regels, btw_pct: Number(document.getElementById('ivBtw').value) || 0, totaal: invCalc(regels, Number(document.getElementById('ivBtw').value) || 0).tot,
         grootboek: document.getElementById('ivAcc').value, activiteit: document.getElementById('ivAct').value,
@@ -1012,7 +1026,7 @@
           </table></div></div>
         <div class="bar"></div>
         <div class="parties">
-          <div class="col"><div class="label">Factuur aan</div><strong>${esc(f.klant_naam)}</strong>${f.klant_adres ? '<br>' + esc(f.klant_adres).replace(/\n/g, '<br>') : ''}</div>
+          <div class="col"><div class="label">Factuur aan</div><strong>${esc(f.klant_naam)}</strong>${f.klant_adres ? '<br>' + esc(f.klant_adres).replace(/\n/g, '<br>') : ''}${f.speler_naam && f.speler_naam !== f.klant_naam ? `<div style="margin-top:10px;"><span class="label" style="display:inline;margin:0 6px 0 0;">Speler</span>${esc(f.speler_naam)}</div>` : ''}</div>
           <div class="col right"><div class="label">Van</div><strong>${esc(s.bedrijfsnaam || '')}</strong><br>${fromLines}</div>
         </div>
         <table class="items"><thead><tr><th>Omschrijving</th><th class="num">Aantal</th><th class="num">Prijs</th><th class="num">Bedrag</th></tr></thead><tbody>${lines}</tbody></table>
@@ -1075,7 +1089,7 @@
       const s = S.settings || {};
       const btn = document.getElementById('ivSend'); btn.disabled = true; btn.textContent = 'PDF maken…';
       const subject = `Factuur ${f.nummer} – ${s.bedrijfsnaam || ''}`.trim();
-      const body = `Beste ${f.klant_naam.split(' ')[0]},\n\nIn de bijlage vind je factuur ${f.nummer} van ${money(f.totaal)}${f.vervaldatum ? `, te betalen vóór ${fmtDate(f.vervaldatum, true)}` : ''}.\n\nGraag overmaken naar ${s.iban || ''}${s.iban_naam ? ' t.n.v. ' + s.iban_naam : ''}.\n\nMet sportieve groet,\n${s.naam || ''}\n${s.bedrijfsnaam || ''}`;
+      const body = `Beste ${f.klant_naam.split(' ')[0]},\n\nIn de bijlage vind je factuur ${f.nummer} van ${money(f.totaal)}${f.speler_naam && f.speler_naam !== f.klant_naam ? ` voor de coaching van ${f.speler_naam.split(' ')[0]}` : ''}${f.vervaldatum ? `, te betalen vóór ${fmtDate(f.vervaldatum, true)}` : ''}.\n\nGraag overmaken naar ${s.iban || ''}${s.iban_naam ? ' t.n.v. ' + s.iban_naam : ''}.\n\nMet sportieve groet,\n${s.naam || ''}\n${s.bedrijfsnaam || ''}`;
       let sent = false;
       try {
         const file = await invoicePdf(f);
