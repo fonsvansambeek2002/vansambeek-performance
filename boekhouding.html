@@ -145,13 +145,24 @@
       { code: '8100', naam: 'Prijzengeld', soort: 'omzet', act: 'tennis' },
       { code: '8110', naam: 'Sponsoring', soort: 'omzet', act: 'tennis' },
       { code: '8900', naam: 'Overige opbrengsten', soort: 'omzet', act: 'algemeen' },
-      { code: '4000', naam: 'Reiskosten (auto, OV, vluchten)', soort: 'kosten', act: 'algemeen' },
-      { code: '4010', naam: 'Overnachting & verblijf', soort: 'kosten', act: 'tennis' },
+      { code: '4000', naam: 'Reiskosten overig', soort: 'kosten', act: 'algemeen' },
+      { code: '4001', naam: 'Vluchten', soort: 'kosten', act: 'tennis' },
+      { code: '4002', naam: 'Brandstof (benzine, diesel, laden)', soort: 'kosten', act: 'algemeen' },
+      { code: '4003', naam: 'OV, taxi & huurauto', soort: 'kosten', act: 'algemeen' },
+      { code: '4004', naam: 'Parkeren & tol', soort: 'kosten', act: 'algemeen' },
+      { code: '4010', naam: 'Overnachting overig', soort: 'kosten', act: 'tennis' },
+      { code: '4011', naam: 'Hotels', soort: 'kosten', act: 'tennis' },
+      { code: '4012', naam: 'Airbnb & appartementen', soort: 'kosten', act: 'tennis' },
       { code: '4020', naam: 'Toernooi-inschrijfgeld', soort: 'kosten', act: 'tennis' },
-      { code: '4030', naam: 'Tennismateriaal (rackets, snaren, schoenen, kleding)', soort: 'kosten', act: 'tennis' },
+      { code: '4030', naam: 'Tennismateriaal overig (ballen, grips, tassen)', soort: 'kosten', act: 'tennis' },
+      { code: '4031', naam: 'Bespanning & snaren', soort: 'kosten', act: 'tennis' },
+      { code: '4032', naam: 'Rackets', soort: 'kosten', act: 'tennis' },
+      { code: '4033', naam: 'Schoenen & sportkleding', soort: 'kosten', act: 'tennis' },
       { code: '4040', naam: 'Baanhuur & eigen training', soort: 'kosten', act: 'tennis' },
       { code: '4050', naam: 'Fysio & sportverzorging', soort: 'kosten', act: 'tennis' },
-      { code: '4060', naam: 'Voeding & supplementen', soort: 'kosten', act: 'tennis' },
+      { code: '4060', naam: 'Supplementen & sportvoeding', soort: 'kosten', act: 'tennis' },
+      { code: '4061', naam: 'Eten & drinken onderweg', soort: 'kosten', act: 'tennis' },
+      { code: '4062', naam: 'Boodschappen', soort: 'kosten', act: 'tennis' },
       { code: '4070', naam: 'Bondscontributie & licenties', soort: 'kosten', act: 'tennis' },
       { code: '4200', naam: 'Software & abonnementen', soort: 'kosten', act: 'coaching' },
       { code: '4210', naam: 'Telefoon & internet', soort: 'kosten', act: 'algemeen' },
@@ -165,9 +176,10 @@
       { code: '4900', naam: 'Overige kosten', soort: 'kosten', act: 'algemeen' },
     ];
     const KOR_GRENS = 20000;
+    const MONTHS_LONG = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
     const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 
-    const S = { user: null, settings: null, facturen: [], trans: [], year: new Date().getFullYear(), tab: 'overzicht', act: 'alle', open: new Set() };
+    const S = { user: null, settings: null, facturen: [], trans: [], year: new Date().getFullYear(), tab: 'overzicht', act: 'alle', month: 0, open: new Set() };
 
     function esc(v) { return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
     const eur = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' });
@@ -255,7 +267,7 @@
     function isOverdue(f) { return f.status === 'verzonden' && f.vervaldatum && f.vervaldatum < today(); }
 
     // ── render ────────────────────────────────────────────
-    const TABS = [['overzicht', 'Overzicht'], ['grootboek', 'Grootboek'], ['facturen', 'Facturen'], ['kosten', 'Kosten'], ['inkomsten', 'Inkomsten'], ['instellingen', 'Instellingen']];
+    const TABS = [['overzicht', 'Overzicht'], ['uitgaven', 'Uitgaven'], ['grootboek', 'Grootboek'], ['facturen', 'Facturen'], ['kosten', 'Kosten'], ['inkomsten', 'Inkomsten'], ['instellingen', 'Instellingen']];
     function bkSetYear(y) { S.year = Number(y); bkRender(); }
     function bkTab(t) { S.tab = t; bkRender(); window.scrollTo(0, 0); }
     function bkAct(a) { S.act = a; bkRender(); }
@@ -269,7 +281,7 @@
       document.getElementById('bkYear').innerHTML = [...years].sort((a, b) => b - a).map((y) => `<option value="${y}"${y === S.year ? ' selected' : ''}>${y}</option>`).join('');
       document.getElementById('bkTabs').innerHTML = TABS.map(([k, l]) => `<button class="bk-tab${S.tab === k ? ' active' : ''}" onclick="bkTab('${k}')">${l}</button>`).join('');
       const main = document.getElementById('bkMain');
-      main.innerHTML = ({ overzicht: rOverzicht, grootboek: rGrootboek, facturen: rFacturen, kosten: () => rTrans('uitgave'), inkomsten: () => rTrans('inkomst'), instellingen: rInstellingen })[S.tab]();
+      main.innerHTML = ({ overzicht: rOverzicht, uitgaven: rUitgaven, grootboek: rGrootboek, facturen: rFacturen, kosten: () => rTrans('uitgave'), inkomsten: () => rTrans('inkomst'), instellingen: rInstellingen })[S.tab]();
     }
 
     function rOverzicht() {
@@ -333,6 +345,91 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
           <button class="bk-btn" onclick="bkExport()">⬇ Exporteer ${S.year} (Excel/CSV)</button>
         </div>`;
+    }
+
+    // ── uitgaven: waar gaat het geld naartoe ──────────────
+    const GROUPS = [
+      { k: 'reizen', nl: 'Reizen', ic: '✈️', c: '#60a5fa', lo: '4000', hi: '4009' },
+      { k: 'slapen', nl: 'Overnachten', ic: '🏨', c: '#f472b6', lo: '4010', hi: '4019' },
+      { k: 'toernooi', nl: 'Toernooien', ic: '🏆', c: '#f59e0b', lo: '4020', hi: '4029' },
+      { k: 'materiaal', nl: 'Materiaal & bespanning', ic: '🎾', c: '#C8F135', lo: '4030', hi: '4039' },
+      { k: 'training', nl: 'Training & verzorging', ic: '💪', c: '#22d3ee', lo: '4040', hi: '4059' },
+      { k: 'eten', nl: 'Eten & drinken', ic: '🍽️', c: '#fb923c', lo: '4060', hi: '4069' },
+      { k: 'bond', nl: 'Bond & licenties', ic: '📋', c: '#facc15', lo: '4070', hi: '4099' },
+      { k: 'zakelijk', nl: 'Bedrijf (software, telefoon, verzekering)', ic: '💼', c: '#a78bfa', lo: '4100', hi: '4899' },
+      { k: 'overig', nl: 'Overig', ic: '•', c: '#a3a3a3', lo: '4900', hi: '4999' },
+    ];
+    function groupOf(code) { return GROUPS.find((g) => code >= g.lo && code <= g.hi) || GROUPS[GROUPS.length - 1]; }
+    function bkMonth(m) { S.month = m; bkRender(); }
+    function rUitgaven() {
+      let all = postings(S.year).filter((p) => p.soort === 'uitgave');
+      if (S.act !== 'alle') all = all.filter((p) => p.act === S.act);
+      const list = S.month ? all.filter((p) => Number(p.datum.slice(5, 7)) === S.month) : all;
+      const total = list.reduce((s, p) => s + p.bedrag, 0);
+      const groups = GROUPS.map((g) => {
+        const ps = list.filter((p) => groupOf(p.code) === g);
+        const accs = {};
+        ps.forEach((p) => { (accs[p.code] = accs[p.code] || []).push(p); });
+        return { g, ps, sum: ps.reduce((s, p) => s + p.bedrag, 0), accs: Object.entries(accs).map(([code, xs]) => ({ code, xs, sum: xs.reduce((s, p) => s + p.bedrag, 0) })).sort((a, b) => b.sum - a.sum) };
+      }).filter((x) => x.sum > 0).sort((a, b) => b.sum - a.sum);
+
+      // per maand, gestapeld per groep
+      const months = Array.from({ length: 12 }, (_, i) => {
+        const ps = all.filter((p) => Number(p.datum.slice(5, 7)) === i + 1);
+        return { tot: ps.reduce((s, p) => s + p.bedrag, 0), by: GROUPS.map((g) => ps.filter((p) => groupOf(p.code) === g).reduce((s, p) => s + p.bedrag, 0)) };
+      });
+      const max = Math.max(1, ...months.map((m) => m.tot));
+      const usedGroups = GROUPS.filter((g, i) => months.some((m) => m.by[i] > 0));
+
+      // grootste leveranciers
+      const vend = {};
+      list.forEach((p) => { const t = S.trans.find((x) => x.id === p.id); const v = (t && t.leverancier) || account(p.code).naam; vend[v] = (vend[v] || 0) + p.bedrag; });
+      const topV = Object.entries(vend).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      const period = S.month ? MONTHS_LONG[S.month - 1] + ' ' + S.year : String(S.year);
+
+      return `
+        <div class="bk-chips" style="flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;">
+          <button class="bk-chip${!S.month ? ' active' : ''}" onclick="bkMonth(0)" style="flex:0 0 auto;">Heel jaar</button>
+          ${MONTHS.map((m, i) => `<button class="bk-chip${S.month === i + 1 ? ' active' : ''}" onclick="bkMonth(${i + 1})" style="flex:0 0 auto;${months[i].tot ? '' : 'opacity:.45;'}">${m}</button>`).join('')}
+        </div>
+        ${actChips()}
+        <div class="bk-card">
+          <div class="muted" style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;">Uitgegeven · ${esc(period)}${S.act !== 'alle' ? ' · ' + ACTS[S.act].nl : ''}</div>
+          <div style="font-size:26px;font-weight:800;margin:2px 0 10px;" class="neg">${money(total)}</div>
+          <div style="display:flex;height:12px;border-radius:999px;overflow:hidden;background:#1f1f1f;">${groups.map((x) => `<span title="${esc(x.g.nl)}" style="width:${(x.sum / (total || 1)) * 100}%;background:${x.g.c};"></span>`).join('')}</div>
+          <div class="muted" style="font-size:11.5px;margin-top:8px;">${list.length} ${list.length === 1 ? 'boeking' : 'boekingen'}${S.month ? '' : ` · gemiddeld ${money(total / Math.max(1, months.filter((m) => m.tot).length))} per maand`}</div>
+        </div>
+
+        <div class="bk-h">Per soort</div>
+        <div class="bk-card">
+          ${groups.length ? groups.map((x) => `
+            <div class="bk-row" style="align-items:flex-start;">
+              <div style="width:30px;font-size:18px;text-align:center;">${x.g.ic}</div>
+              <div class="main">
+                <div style="display:flex;justify-content:space-between;gap:8px;"><div class="t">${esc(x.g.nl)}</div><div class="bk-amt">${money(x.sum)}</div></div>
+                <div class="bk-meter" style="margin:6px 0 6px;"><span style="width:${(x.sum / groups[0].sum) * 100}%;background:${x.g.c};"></span></div>
+                <div class="d" style="white-space:normal;margin-bottom:4px;">${Math.round((x.sum / (total || 1)) * 100)}% van je uitgaven</div>
+                ${x.accs.map((a) => {
+                  const key = 'u' + a.code;
+                  const open = S.open.has(key);
+                  return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:#BBB;padding:5px 0;cursor:pointer;border-top:1px dashed #1f1f1f;" onclick="bkToggleAcc('${key}')"><span>${open ? '▾' : '▸'} ${esc(account(a.code).naam)} <span style="color:#555;">· ${a.xs.length}×</span></span><span style="font-variant-numeric:tabular-nums;">${money(a.sum)}</span></div>
+                  ${open ? a.xs.map((p) => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#888;padding:4px 0 4px 14px;cursor:pointer;" onclick="bkOpenTrans(null,'${p.id}')"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${fmtDate(p.datum)} · ${esc(p.omschr)}</span><span>${money(p.bedrag)}</span></div>`).join('') : ''}`;
+                }).join('')}
+              </div>
+            </div>`).join('') : `<div class="bk-empty">Geen uitgaven in ${esc(period)}.</div>`}
+        </div>
+
+        <div class="bk-h">Per maand · ${S.year}</div>
+        <div class="bk-card">
+          <div class="bk-bars" style="height:150px;">${months.map((m, i) => `<div style="display:flex;flex-direction:column-reverse;height:100%;cursor:pointer;${S.month && S.month !== i + 1 ? 'opacity:.35;' : ''}" onclick="bkMonth(${S.month === i + 1 ? 0 : i + 1})" title="${MONTHS[i]}: ${money(m.tot)}">${GROUPS.map((g, gi) => m.by[gi] ? `<span style="height:${(m.by[gi] / max) * 100}%;background:${g.c};"></span>` : '').join('')}</div>`).join('')}</div>
+          <div class="bk-months">${MONTHS.map((m) => `<div>${m}</div>`).join('')}</div>
+          <div class="bk-months" style="color:#888;">${months.map((m) => `<div style="font-size:8.5px;">${m.tot ? Math.round(m.tot) : ''}</div>`).join('')}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;">${usedGroups.map((g) => `<span style="font-size:11px;color:#999;"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${g.c};margin-right:4px;"></span>${esc(g.nl.split(' (')[0])}</span>`).join('')}</div>
+          <p class="muted" style="font-size:11px;margin-top:8px;">Tik op een maand om alleen die maand te zien.</p>
+        </div>
+
+        ${topV.length ? `<div class="bk-h">Waar het meest · ${esc(period)}</div>
+        <div class="bk-card">${topV.map(([v, s]) => `<div class="bk-row" style="padding:8px 0;"><div class="main"><div class="t" style="font-size:13px;">${esc(v)}</div></div><div class="bk-amt" style="font-size:13px;">${money(s)}</div></div>`).join('')}</div>` : ''}`;
     }
 
     function rGrootboek() {
@@ -728,15 +825,22 @@
       let account = null, hint = null;
       // volgorde telt: supermarkt en horeca eerst, zodat een losse "itf" of "atp" in ruis geen inschrijfgeld wordt
       const has = (re) => re.test(text);
-      if (has(/\b(albert\s*heijn|ah\s*to\s*go|jumbo|lidl|aldi|plus|coop|spar|dirk|deen|vomar|hoogvliet|poiesz|dekamarkt|ekoplaza|picnic|carrefour|tesco|woolworths|countdown|new\s*world|pak\s*n\s*save|supermar\w*|kruidvat|etos)\b/i)) { account = '4060'; hint = 'Boodschappen'; }
-      else if (has(/\b(restaurant|caf[eé]|bistro|lunchroom|bakkerij|bakery|starbucks|mcdonald|subway|eetcaf[eé]|pizzeria)\b/i)) { account = '4060'; hint = 'Eten onderweg'; }
-      else if (has(/\b(hotel|hostel|resort|airbnb|accommodatie|accommodation|overnachting|lodging)\b|booking\.com/i)) { account = '4010'; hint = 'Overnachting'; }
-      else if (has(/\b(klm|transavia|ryanair|easyjet|lufthansa|emirates|qatar|airways|airlines|vlucht|flight|boarding\s*pass|e-?ticket)\b/i)) { account = '4000'; hint = 'Vlucht'; }
-      else if (has(/\b(ns|ov-?chipkaart|uber|bolt|taxi|shell|esso|bp|tango|tinq|tankstation|parkeren|parking|q-?park)\b/i)) { account = '4000'; hint = 'Reiskosten'; }
+      if (has(/\b(albert\s*heijn|jumbo|lidl|aldi|plus|coop|spar|dirk|deen|vomar|hoogvliet|poiesz|dekamarkt|ekoplaza|picnic|carrefour|tesco|woolworths|countdown|new\s*world|pak\s*n\s*save|four\s*square|supermar\w*)\b/i)) { account = '4062'; hint = 'Boodschappen'; }
+      else if (has(/\b(restaurant|caf[eé]|bistro|lunchroom|bakkerij|bakery|starbucks|mcdonald\w*|subway|eetcaf[eé]|pizzeria|bar|brasserie|kfc|burger\s*king|domino\w*|thuisbezorgd|uber\s*eats|deliveroo|ah\s*to\s*go)\b/i)) { account = '4061'; hint = 'Eten & drinken'; }
+      else if (has(/\b(airbnb|appartement\w*|apartment\w*|vrbo|holiday\s*home|vakantiewoning|bnb)\b/i)) { account = '4012'; hint = 'Airbnb'; }
+      else if (has(/\b(hotel|hostel|resort|motel|inn|accommodatie|accommodation|overnachting|lodging)\b|booking\.com/i)) { account = '4011'; hint = 'Hotel'; }
+      else if (has(/\b(klm|transavia|ryanair|easyjet|lufthansa|emirates|qatar|airways|airlines|air\s*new\s*zealand|jetstar|qantas|vlucht|flight|boarding\s*pass|e-?ticket)\b/i)) { account = '4001'; hint = 'Vlucht'; }
+      else if (has(/\b(shell|esso|bp|tango|tinq|total(energies)?|texaco|gulf|mobil|caltex|z\s*energy|gull|benzine|diesel|euro\s*95|unleaded|petrol|fuel|tankstation|laadpaal|fastned|ionity)\b/i)) { account = '4002'; hint = 'Brandstof'; }
+      else if (has(/\b(parkeren|parking|q-?park|parkeergarage|tol|toll)\b/i)) { account = '4004'; hint = 'Parkeren'; }
+      else if (has(/\b(ns|ov-?chipkaart|uber|bolt|taxi|sixt|hertz|europcar|avis|huurauto|car\s*rental|bus|trein|train)\b/i)) { account = '4003'; hint = 'Vervoer'; }
       else if (has(/\b(fysio\w*|physio\w*|massage|osteopa\w*)\b/i)) { account = '4050'; hint = 'Fysio'; }
-      else if (has(/\b(racket\w*|snaren|strings|bespanning|besnaren|grip|overgrip|tennisballen|wilson|babolat|yonex|tecnifibre|decathlon|tennisshop|tennis\s*point)\b/i)) { account = '4030'; hint = 'Tennismateriaal'; }
+      else if (has(/\b(bespanning|besnaren|snaren|strings?|stringing|restring\w*|stringer)\b/i)) { account = '4031'; hint = 'Bespanning'; }
+      else if (has(/\b(racket\w*|raquette\w*|frame)\b/i)) { account = '4032'; hint = 'Racket'; }
+      else if (has(/\b(schoenen|shoes|asics|nike|adidas|k-?swiss|lacoste|shirt|short|sokken|socks|kleding|apparel)\b/i)) { account = '4033'; hint = 'Schoenen & kleding'; }
+      else if (has(/\b(grip|overgrip|tennisballen|balls|wilson|babolat|yonex|tecnifibre|head|decathlon|tennisshop|tennis\s*point|tennis\s*warehouse)\b/i)) { account = '4030'; hint = 'Tennismateriaal'; }
       else if (has(/\b(inschrijfgeld|inschrijving|entry\s*fee|tournament\s*entry|toernooi\w*)\b/i)) { account = '4020'; hint = 'Toernooi-inschrijving'; }
       else if (has(/\b(baanhuur|court\s*(hire|booking|rental)|tennisvereniging|tennispark)\b/i)) { account = '4040'; hint = 'Baanhuur'; }
+      else if (has(/\b(supplement\w*|whey|eiwit|protein|creatine|isotone?|sportdrank|gel|myprotein|bodyandfit)\b/i)) { account = '4060'; hint = 'Supplementen'; }
       const vendorLine = lines.find((l) => /[a-zA-Z]{3,}/.test(l) && !/\b(bon|kassabon|kassa|receipt|welkom|welcome|datum|date|tel|telefoon|phone|www|btw|vat|invoice|factuur|nota|guest|gast|page|pagina)\b/i.test(l) && !/^[\d\s.,:\/-]+$/.test(l));
       const vendor = vendorLine ? vendorLine.replace(/[^\p{L}\p{N}&.' -]/gu, '').trim().slice(0, 60) : null;
       // valuta herkennen
