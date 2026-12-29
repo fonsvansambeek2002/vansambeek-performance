@@ -1488,7 +1488,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/supabase-config.js"></script>
-  <script src="assets/mfa.js"></script>
   <script>
     const i18n = {
       nl: {
@@ -2138,8 +2137,6 @@
     }
 
     async function onAuthenticated() {
-      // heeft dit account tweestapsverificatie, dan eerst de code uit de app
-      await vspMfa.gate();
       const { data: { user } } = await supabaseClient.auth.getUser();
       currentUser = user;
       document.getElementById('app').classList.remove('hidden');

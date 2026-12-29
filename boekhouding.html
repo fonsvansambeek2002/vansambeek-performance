@@ -131,7 +131,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/supabase-config.js"></script>
-  <script src="assets/mfa.js"></script>
   <script>
     // ── basis ─────────────────────────────────────────────
     const ACTS = {
@@ -168,7 +167,7 @@
     const KOR_GRENS = 20000;
     const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 
-    const S = { mfa: [], user: null, settings: null, facturen: [], trans: [], year: new Date().getFullYear(), tab: 'overzicht', act: 'alle', open: new Set() };
+    const S = { user: null, settings: null, facturen: [], trans: [], year: new Date().getFullYear(), tab: 'overzicht', act: 'alle', open: new Set() };
 
     function esc(v) { return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
     const eur = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' });
@@ -196,9 +195,7 @@
       const gate = document.getElementById('bkGate');
       const { data: { session } } = await supabaseClient.auth.getSession();
       if (!session) { location.replace('login.html'); return; }
-      await vspMfa.gate();
       S.user = session.user;
-      S.mfa = await vspMfa.factors();
       const { data: prof } = await supabaseClient.from('profiles').select('is_admin').eq('id', S.user.id).single();
       if (!prof || !prof.is_admin) {
         gate.innerHTML = '<div style="font-size:40px;">🔒</div><div style="font-weight:700;color:#EEE;">Geen toegang</div><div>Deze pagina is alleen voor de beheerder.</div><a class="bk-btn" href="portal.html" style="margin-top:8px;">Terug naar de portal</a>';
@@ -297,7 +294,6 @@
       const korPct = Math.min(100, (t.omzet / KOR_GRENS) * 100);
 
       return `
-        ${S.mfa.length ? '' : `<div class="bk-card" style="border-color:#ffb34766;background:#1a1505;cursor:pointer;" onclick="bkTab('instellingen')"><b style="color:#ffb347;">🔐 Beveilig je boekhouding</b><p class="muted" style="margin-top:4px;line-height:1.5;">Zet tweestapsverificatie aan, dan kan niemand met alleen je wachtwoord bij je gegevens. Tik hier.</p></div>`}
         <div class="bk-kpis">
           <div class="bk-kpi"><div class="l">Omzet ${S.year}</div><div class="v pos">${money(t.omzet)}</div><div class="s">excl. btw · facturen + inkomsten</div></div>
           <div class="bk-kpi"><div class="l">Kosten ${S.year}</div><div class="v neg">${money(t.kosten)}</div><div class="s">${list.filter((p) => p.soort === 'uitgave').length} boekingen</div></div>
@@ -430,14 +426,6 @@
       const extra = s.extra_rekeningen || [];
       return `
         ${!s.naam ? '<div class="bk-card" style="border-color:#C8F13555;"><b>Welkom in je boekhouding.</b><p class="muted" style="margin-top:4px;line-height:1.5;">Vul eerst je bedrijfsgegevens in. Die komen op elke factuur.</p></div>' : ''}
-        <div class="bk-h">Beveiliging</div>
-        <div class="bk-card" style="${S.mfa.length ? '' : 'border-color:#ffb34766;'}">
-          <div style="display:flex;align-items:center;gap:10px;"><div style="font-size:26px;">${S.mfa.length ? '✅' : '⚠️'}</div><div style="flex:1;"><b>Tweestapsverificatie ${S.mfa.length ? 'staat aan' : 'staat uit'}</b><div class="muted" style="font-size:12px;line-height:1.5;margin-top:2px;">${S.mfa.length ? 'Na je wachtwoord vraagt de portal om een code uit je authenticator-app.' : 'Nu is je wachtwoord het enige slot. Koppel een authenticator-app op je telefoon.'}</div></div></div>
-          ${S.mfa.map((f) => `<div class="bk-row"><div class="main"><div class="t" style="font-size:13px;">📱 ${esc(f.friendly_name || 'Authenticator')}</div><div class="d">gekoppeld ${esc((f.created_at || '').slice(0, 10))}</div></div>${S.mfa.length > 1 ? `<button class="bk-btn danger" style="padding:4px 10px;" onclick="bkMfaRemove('${f.id}')">Verwijder</button>` : ''}</div>`).join('')}
-          <button class="bk-btn ${S.mfa.length ? '' : 'acc'}" style="width:100%;padding:12px;margin-top:10px;" onclick="bkMfaAdd()">${S.mfa.length ? '+ Tweede apparaat koppelen (reserve)' : 'Tweestapsverificatie aanzetten'}</button>
-          ${S.mfa.length === 1 ? '<p class="muted" style="font-size:11.5px;line-height:1.5;margin-top:8px;">Tip: koppel ook een tweede apparaat, bijvoorbeeld je tablet of een wachtwoordmanager. Raak je je telefoon kwijt, dan kom je er zo toch nog in.</p>' : ''}
-        </div>
-
         <div class="bk-h">Bedrijfsgegevens (voor op je facturen)</div>
         <div class="bk-card">
           ${f('bedrijfsnaam', 'Bedrijfsnaam', s.bedrijfsnaam)}
@@ -472,11 +460,6 @@
         <p class="muted" style="font-size:11.5px;line-height:1.5;margin-top:12px;">Alleen jouw account kan deze gegevens zien: de database geeft ze niet aan klanten, andere beheerders of bezoekers. Of kosten voor je eigen tennis aftrekbaar zijn, hangt af van je situatie; bespreek dat met je boekhouder.</p>`;
     }
 
-    async function bkMfaAdd() { if (await vspMfa.enroll()) { S.mfa = await vspMfa.factors(); bkRender(); } }
-    async function bkMfaRemove(id) {
-      if (!confirm('Dit apparaat ontkoppelen? Je houdt minstens één ander apparaat over.')) return;
-      if (await vspMfa.remove(id)) { S.mfa = await vspMfa.factors(); bkRender(); }
-    }
     async function bkSaveSettings() {
       const g = (id) => document.getElementById('st_' + id).value.trim();
       const row = { owner_id: S.user.id, bedrijfsnaam: g('bedrijfsnaam'), naam: g('naam'), adres: g('adres'), postcode_plaats: g('postcode_plaats'), email: g('email'), telefoon: g('telefoon'), kvk: g('kvk'), btw_nummer: g('btw_nummer'), iban: g('iban'), iban_naam: g('iban_naam'), btw_tekst: g('btw_tekst'), betaaltermijn: parseInt(g('betaaltermijn'), 10) || 14, extra_rekeningen: (S.settings && S.settings.extra_rekeningen) || [], updated_at: new Date().toISOString() };
