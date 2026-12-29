@@ -1,3 +1,4 @@
 
 # Presentations — not for public website
 *.pptx
+node_modules/

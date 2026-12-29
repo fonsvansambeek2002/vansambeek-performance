@@ -653,7 +653,8 @@
       const out = document.getElementById('txFxEur');
       out.textContent = !isNaN(amt) && k > 0 ? money(Math.round(amt * k * 100) / 100) : '€ –';
       const kd = document.getElementById('txKoers').dataset.date;
-      if (k > 0) document.getElementById('txFxInfo').textContent = `Koers ECB${kd ? ' van ' + fmtDate(kd) : ''}: 1 ${cur} = ${String(k).replace('.', ',')} EUR. Pas aan als je bank een andere koers rekende.`;
+      if (k > 0 && kd === 'bon') document.getElementById('txFxInfo').textContent = `Koers van de bon zelf (wat je bank afschreef): 1 ${cur} = ${String(k).replace('.', ',')} EUR.`;
+      else if (k > 0) document.getElementById('txFxInfo').textContent = `Koers ECB${kd ? ' van ' + fmtDate(kd) : ''}: 1 ${cur} = ${String(k).replace('.', ',')} EUR. Pas aan als je bank een andere koers rekende.`;
     }
 
     // ── kosten & inkomsten ────────────────────────────────
@@ -734,6 +735,9 @@
         box.innerHTML = `<img src="${TX.preview}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px;">`;
       }
       title.textContent = isPdf ? 'Factuur uitlezen…' : 'Bon uitlezen…';
+      sub.textContent = 'Slim uitlezen met AI…';
+      const ai = await aiReadReceipt(TX.file, isPdf);
+      if (ai) { applyAiResult(ai, isPdf, title, sub); return; }
       sub.textContent = 'Eerste keer duurt dit iets langer.';
       try {
         const prog = (p) => { sub.textContent = `Tekst herkennen… ${Math.round(p * 100)}%`; };
@@ -754,6 +758,62 @@
         title.textContent = 'Bon bewaard';
         sub.textContent = 'Automatisch uitlezen lukte niet; vul de gegevens zelf in.';
       }
+    }
+    // ── AI-uitlezing via /api/bon (alleen beheerder) ──────────────
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result).split(',')[1]);
+        r.onerror = reject;
+        r.readAsDataURL(file);
+      });
+    }
+    async function aiReadReceipt(file, isPdf) {
+      try {
+        if (file.size > 2900000) return null;
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (!session) return null;
+        const media_type = isPdf ? 'application/pdf' : (file.type || 'image/jpeg');
+        const rekeningen = accounts().filter((a) => a.soort === (TX.soort === 'inkomst' ? 'omzet' : 'kosten')).map((a) => ({ code: a.code, naam: a.naam }));
+        const lf = lastForeign();
+        const hint = `Tijdzone apparaat: ${Intl.DateTimeFormat().resolvedOptions().timeZone}. Vandaag: ${today()}.${lf ? ' Laatst gebruikte vreemde valuta: ' + lf + '.' : ''}`;
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 60000);
+        const res = await fetch('/api/bon', {
+          method: 'POST', signal: ctrl.signal,
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+          body: JSON.stringify({ data: await fileToBase64(file), media_type, rekeningen, hint }),
+        });
+        clearTimeout(t);
+        if (!res.ok) return null;
+        const j = await res.json();
+        return j && j.leesbaar && j.totaal > 0 ? j : null;
+      } catch (e) { return null; }
+    }
+    function applyAiResult(r, isPdf, title, sub) {
+      const filled = [];
+      const set = (id, v) => { document.getElementById(id).value = v; };
+      set('txBedrag', Number(r.totaal).toFixed(2).replace('.', ',')); filled.push('bedrag');
+      const cur = (r.valuta || 'EUR').toUpperCase().slice(0, 3);
+      const sel = document.getElementById('txCur');
+      if (![...sel.options].some((o) => o.value === cur)) sel.add(new Option(cur, cur));
+      sel.value = cur; if (cur !== 'EUR') filled.push('valuta ' + cur);
+      if (r.datum && /^\d{4}-\d{2}-\d{2}$/.test(r.datum) && r.datum <= today()) { set('txDatum', r.datum); filled.push('datum'); }
+      const lev = document.getElementById('txLev');
+      if (r.leverancier && !lev.value) { lev.value = r.leverancier; filled.push('winkel'); }
+      if (r.omschrijving && !document.getElementById('txOms').value) set('txOms', r.omschrijving);
+      if (r.grootboek && accounts().some((a) => a.code === r.grootboek)) { set('txAcc', r.grootboek); bkTxSetAct(account(r.grootboek).act); filled.push('soort'); }
+      const koers = document.getElementById('txKoers');
+      if (cur !== 'EUR' && r.eur_bedrag > 0) {
+        // precies wat er van je rekening af ging
+        koers.value = String(Math.round((r.eur_bedrag / r.totaal) * 1e6) / 1e6).replace('.', ',');
+        koers.dataset.for = cur + document.getElementById('txDatum').value;
+        koers.dataset.date = 'bon';
+      }
+      bkFxNow();
+      title.textContent = (isPdf ? 'Factuur' : 'Bon') + ' uitgelezen ✓';
+      const warn = r.zekerheid !== 'hoog' || r.opmerking;
+      sub.innerHTML = `Ingevuld: ${filled.join(', ')}.${cur !== 'EUR' ? (r.eur_bedrag > 0 ? ' Euro-bedrag van de bon overgenomen.' : ' Omgerekend met de ECB-koers van die dag.') : ''}${warn ? `<br><span style="color:#f59e0b;">⚠ ${esc(r.opmerking || 'Niet helemaal zeker, controleer even.')}</span>` : ''}`;
     }
     function shrinkImage(file) {
       return new Promise((resolve, reject) => {
