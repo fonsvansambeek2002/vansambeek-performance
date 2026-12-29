@@ -15,13 +15,15 @@ grant execute on function boek_is_owner(uuid) to authenticated;
 create table if not exists boek_settings (
   owner_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
   bedrijfsnaam text, naam text, adres text, postcode_plaats text,
-  email text, telefoon text, kvk text, iban text, iban_naam text,
+  email text, telefoon text, kvk text, btw_nummer text, iban text, iban_naam text,
   btw_tekst text default 'Vrijgesteld van btw op grond van de kleineondernemersregeling (KOR).',
   betaaltermijn int default 14,
   volgend_nummer int default 1,
   extra_rekeningen jsonb not null default '[]',
   updated_at timestamptz default now()
 );
+
+alter table boek_settings add column if not exists btw_nummer text;
 
 create table if not exists boek_facturen (
   id uuid primary key default gen_random_uuid(),
@@ -34,6 +36,7 @@ create table if not exists boek_facturen (
   klant_email text,
   regels jsonb not null default '[]',
   totaal numeric(12,2) not null default 0,
+  btw_pct numeric(5,2) not null default 0,
   status text not null default 'concept' check (status in ('concept','verzonden','betaald')),
   verzonden_op date,
   betaald_op date,
@@ -43,6 +46,7 @@ create table if not exists boek_facturen (
   created_at timestamptz default now(),
   unique (owner_id, nummer)
 );
+alter table boek_facturen add column if not exists btw_pct numeric(5,2) not null default 0;
 create index if not exists boek_facturen_owner_idx on boek_facturen (owner_id, datum);
 
 create table if not exists boek_transacties (

@@ -127,6 +127,7 @@
   <div id="bkSheetRoot"></div>
   <div id="bkInvoiceRender"></div>
   <input type="file" id="bkScanInput" accept="image/*" capture="environment" class="hidden" />
+  <input type="file" id="bkUpInput" accept="application/pdf,image/*" class="hidden" />
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/supabase-config.js"></script>
@@ -207,7 +208,7 @@
       }
       gate.classList.add('hidden');
       document.getElementById('bkApp').classList.remove('hidden');
-      document.getElementById('bkScanInput').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) bkOpenTrans('uitgave', null, f); });
+      ['bkScanInput', 'bkUpInput'].forEach((id) => document.getElementById(id).addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) bkOpenTrans('uitgave', null, f); }));
       bkRender();
       if (!S.settings || !S.settings.naam) { S.tab = 'instellingen'; bkRender(); }
     }
@@ -235,7 +236,7 @@
       S.facturen.filter((f) => f.status === 'betaald').forEach((f) => {
         const d = f.betaald_op || f.datum;
         if (d.slice(0, 4) !== y) return;
-        list.push({ datum: d, soort: 'inkomst', code: f.grootboek || '8000', act: f.activiteit || 'coaching', bedrag: Number(f.totaal), omschr: `Factuur ${f.nummer} · ${f.klant_naam}`, src: 'factuur', id: f.id });
+        list.push({ datum: d, soort: 'inkomst', code: f.grootboek || '8000', act: f.activiteit || 'coaching', bedrag: invExcl(f), omschr: `Factuur ${f.nummer} · ${f.klant_naam}`, src: 'factuur', id: f.id });
       });
       S.trans.forEach((t) => {
         if (t.datum.slice(0, 4) !== y) return;
@@ -248,6 +249,8 @@
       const kosten = list.filter((p) => p.soort === 'uitgave').reduce((s, p) => s + p.bedrag, 0);
       return { omzet, kosten, res: omzet - kosten };
     }
+    function invPct(f) { return Number(f.btw_pct) || 0; }
+    function invExcl(f) { return Math.round((Number(f.totaal) / (1 + invPct(f) / 100)) * 100) / 100; }
     function isOverdue(f) { return f.status === 'verzonden' && f.vervaldatum && f.vervaldatum < today(); }
 
     // ── render ────────────────────────────────────────────
@@ -292,9 +295,9 @@
 
       return `
         <div class="bk-kpis">
-          <div class="bk-kpi"><div class="l">Omzet ${S.year}</div><div class="v pos">${money(t.omzet)}</div><div class="s">betaalde facturen + inkomsten</div></div>
+          <div class="bk-kpi"><div class="l">Omzet ${S.year}</div><div class="v pos">${money(t.omzet)}</div><div class="s">excl. btw · facturen + inkomsten</div></div>
           <div class="bk-kpi"><div class="l">Kosten ${S.year}</div><div class="v neg">${money(t.kosten)}</div><div class="s">${list.filter((p) => p.soort === 'uitgave').length} boekingen</div></div>
-          <div class="bk-kpi"><div class="l">Resultaat</div><div class="v" style="color:${t.res >= 0 ? '#EEE' : '#ff7a7a'};">${money(t.res)}</div><div class="s">omzet min kosten</div></div>
+          <div class="bk-kpi"><div class="l">Resultaat</div><div class="v" style="color:${t.res >= 0 ? '#EEE' : '#ff7a7a'};">${money(t.res)}</div><div class="s">winst na aftrek van alle kosten${sums(list.filter((p) => p.act === 'tennis')).kosten ? `, waarvan ${money(sums(list.filter((p) => p.act === 'tennis')).kosten)} tennis` : ''}</div></div>
           <div class="bk-kpi" onclick="bkTab('facturen')" style="cursor:pointer;"><div class="l">Openstaand</div><div class="v" style="color:${overdue.length ? '#ffb347' : '#EEE'};">${money(openSum)}</div><div class="s">${open.length} ${open.length === 1 ? 'factuur' : 'facturen'}${overdue.length ? ` · <span style="color:#ffb347;">${overdue.length} te laat</span>` : ''}${concept ? ` · ${concept} concept` : ''}</div></div>
         </div>
 
@@ -401,8 +404,8 @@
       const total = list.reduce((s, t) => s + Number(t.bedrag), 0);
       const isCost = soort === 'uitgave';
       return `
-        <div style="display:flex;gap:8px;margin-bottom:14px;">
-          ${isCost ? '<button class="bk-btn acc" style="flex:1;padding:12px;" onclick="bkScan()">📷 Bon scannen</button>' : ''}
+        <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+          ${isCost ? '<button class="bk-btn acc" style="flex:1;padding:12px;" onclick="bkScan()">📷 Bon scannen</button><button class="bk-btn acc" style="flex:1;padding:12px;" onclick="bkUpload()">📄 Factuur (PDF)</button>' : ''}
           <button class="bk-btn" style="flex:1;padding:12px;" onclick="bkOpenTrans('${soort}')">+ ${isCost ? 'Kosten handmatig' : 'Inkomst toevoegen'}</button>
         </div>
         ${actChips()}
@@ -426,6 +429,7 @@
           ${f('postcode_plaats', 'Postcode en plaats', s.postcode_plaats)}
           <div class="bk-grid2">${f('email', 'E-mail', s.email, '', 'email')}${f('telefoon', 'Telefoon', s.telefoon)}</div>
           <div class="bk-grid2">${f('kvk', 'KvK-nummer', s.kvk)}${f('betaaltermijn', 'Betaaltermijn (dagen)', s.betaaltermijn ?? 14, '', 'number')}</div>
+          ${f('btw_nummer', 'Btw-nummer (alleen nodig als je btw rekent)', s.btw_nummer)}
           ${f('iban', 'IBAN', s.iban)}
           ${f('iban_naam', 'Ten name van', s.iban_naam)}
           ${f('btw_tekst', 'Btw-zin op factuur', s.btw_tekst ?? 'Vrijgesteld van btw op grond van de kleineondernemersregeling (KOR).')}
@@ -453,7 +457,7 @@
 
     async function bkSaveSettings() {
       const g = (id) => document.getElementById('st_' + id).value.trim();
-      const row = { owner_id: S.user.id, bedrijfsnaam: g('bedrijfsnaam'), naam: g('naam'), adres: g('adres'), postcode_plaats: g('postcode_plaats'), email: g('email'), telefoon: g('telefoon'), kvk: g('kvk'), iban: g('iban'), iban_naam: g('iban_naam'), btw_tekst: g('btw_tekst'), betaaltermijn: parseInt(g('betaaltermijn'), 10) || 14, extra_rekeningen: (S.settings && S.settings.extra_rekeningen) || [], updated_at: new Date().toISOString() };
+      const row = { owner_id: S.user.id, bedrijfsnaam: g('bedrijfsnaam'), naam: g('naam'), adres: g('adres'), postcode_plaats: g('postcode_plaats'), email: g('email'), telefoon: g('telefoon'), kvk: g('kvk'), btw_nummer: g('btw_nummer'), iban: g('iban'), iban_naam: g('iban_naam'), btw_tekst: g('btw_tekst'), betaaltermijn: parseInt(g('betaaltermijn'), 10) || 14, extra_rekeningen: (S.settings && S.settings.extra_rekeningen) || [], updated_at: new Date().toISOString() };
       const btn = document.getElementById('stSave'); btn.disabled = true;
       const { data, error } = await supabaseClient.from('boek_settings').upsert(row).select().single();
       btn.disabled = false;
@@ -493,6 +497,7 @@
     // ── kosten & inkomsten ────────────────────────────────
     let TX = null; // { id, soort, file, preview, bon_path }
     function bkScan() { document.getElementById('bkScanInput').click(); }
+    function bkUpload() { document.getElementById('bkUpInput').click(); }
     function accOptions(soort, sel) {
       const want = soort === 'inkomst' ? 'omzet' : 'kosten';
       return accounts().filter((a) => a.soort === want).map((a) => `<option value="${a.code}"${a.code === sel ? ' selected' : ''}>${a.code} · ${esc(a.naam)}</option>`).join('');
@@ -508,7 +513,7 @@
           <div id="txBonImg" style="width:64px;height:64px;border-radius:8px;background:#1a1a1a;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">🧾</div>
           <div style="flex:1;min-width:0;">
             <div style="font-size:13px;font-weight:700;" id="txBonTitle">${t?.bon_path ? 'Bon bewaard' : 'Nog geen bon'}</div>
-            <div style="font-size:11.5px;color:#777;" id="txBonSub">${t?.bon_path ? 'Tik op Bekijk om de bon te openen.' : 'Maak een foto; bedrag, datum en winkel worden automatisch uitgelezen.'}</div>
+            <div style="font-size:11.5px;color:#777;" id="txBonSub">${t?.bon_path ? 'Tik op Bekijk om de bon te openen.' : 'Foto van een bon of PDF-factuur (hotel, vlucht); bedrag, datum en leverancier worden uitgelezen.'}</div>
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;">
             <label class="bk-btn" style="cursor:pointer;">📷 ${t?.bon_path ? 'Vervang' : 'Foto'}<input type="file" accept="image/*,application/pdf" class="hidden" onchange="bkTxFile(this.files[0]);this.value=''"></label>
@@ -549,24 +554,28 @@
       const title = document.getElementById('txBonTitle');
       const sub = document.getElementById('txBonSub');
       const box = document.getElementById('txBonImg');
-      if (file.type === 'application/pdf') {
-        title.textContent = file.name; sub.textContent = 'PDF wordt bewaard bij deze boeking.'; box.textContent = '📄';
-        return;
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      if (isPdf) {
+        box.textContent = '📄';
+      } else {
+        try { TX.file = await shrinkImage(file); } catch (e) { TX.file = file; }
+        TX.preview = URL.createObjectURL(TX.file);
+        box.innerHTML = `<img src="${TX.preview}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px;">`;
       }
-      try { TX.file = await shrinkImage(file); } catch (e) { TX.file = file; }
-      TX.preview = URL.createObjectURL(TX.file);
-      box.innerHTML = `<img src="${TX.preview}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px;">`;
-      title.textContent = 'Bon uitlezen…';
+      title.textContent = isPdf ? 'Factuur uitlezen…' : 'Bon uitlezen…';
       sub.textContent = 'Eerste keer duurt dit iets langer.';
       try {
-        const r = await ocrReceipt(TX.file, (p) => { sub.textContent = `Tekst herkennen… ${Math.round(p * 100)}%`; });
+        const prog = (p) => { sub.textContent = `Tekst herkennen… ${Math.round(p * 100)}%`; };
+        const r = isPdf ? await readPdfInvoice(TX.file, prog) : await ocrReceipt(TX.file, prog);
         const filled = [];
         const bedrag = document.getElementById('txBedrag');
         if (r.amount && !bedrag.value) { bedrag.value = r.amount.toFixed(2).replace('.', ','); filled.push('bedrag'); }
         if (r.date) { document.getElementById('txDatum').value = r.date; filled.push('datum'); }
         const lev = document.getElementById('txLev');
         if (r.vendor && !lev.value) { lev.value = r.vendor; bkTxVendor(r.vendor); filled.push('winkel'); }
-        title.textContent = filled.length ? 'Bon uitgelezen' : 'Bon bewaard';
+        if (!document.getElementById('txOms').value && r.hint) document.getElementById('txOms').value = r.hint;
+        if (r.account && !S.trans.some((x) => x.leverancier && r.vendor && x.leverancier.toLowerCase() === r.vendor.toLowerCase())) { document.getElementById('txAcc').value = r.account; bkTxSetAct(account(r.account).act); }
+        title.textContent = filled.length ? (isPdf ? 'Factuur uitgelezen' : 'Bon uitgelezen') : (isPdf ? 'Factuur bewaard' : 'Bon bewaard');
         sub.textContent = filled.length ? `Ingevuld: ${filled.join(', ')}. Controleer even of het klopt.` : 'Kon geen bedrag vinden; vul het zelf in.';
       } catch (e) {
         title.textContent = 'Bon bewaard';
@@ -594,6 +603,24 @@
         const s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = reject; document.head.appendChild(s);
       });
     }
+    // PDF-factuur: eerst de tekst uit de PDF halen; is het een scan zonder tekst, dan pagina 1 als afbeelding uitlezen
+    async function readPdfInvoice(file, onProgress) {
+      await loadScript('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+      const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+      let text = '';
+      for (let i = 1; i <= Math.min(pdf.numPages, 3); i++) {
+        const tc = await (await pdf.getPage(i)).getTextContent();
+        text += tc.items.map((it) => it.str + (it.hasEOL ? '\n' : ' ')).join('') + '\n';
+      }
+      if (text.replace(/\s/g, '').length > 30) return parseReceipt(text);
+      const page = await pdf.getPage(1);
+      const vp = page.getViewport({ scale: 2 });
+      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+      return ocrReceipt(blob, onProgress);
+    }
     async function ocrReceipt(file, onProgress) {
       await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
       const { data } = await Tesseract.recognize(file, 'nld+eng', { logger: (m) => { if (m.status === 'recognizing text' && onProgress) onProgress(m.progress); } });
@@ -604,7 +631,7 @@
       const lines = text.split(/\n/).map((l) => l.trim()).filter(Boolean);
       const amt = (s) => { const m = s.match(/(\d{1,5}(?:[.\s]\d{3})*[.,]\d{2})(?!\d)/g); return m ? m.map((x) => parseAmount(x.replace(/\s/g, ''))).filter((n) => n > 0 && n < 100000) : []; };
       let amount = null;
-      const keys = /(totaal|total|te betalen|bedrag|pin|betaald|amount|summe|eur)/i;
+      const keys = /(totaal|total|te betalen|bedrag|pin|betaald|amount|summe|charged|paid|balance due|eur)/i;
       for (const l of lines) { if (keys.test(l) && !/subtota|btw|vat|tax|korting|wisselgeld|change/i.test(l)) { const a = amt(l); if (a.length) { amount = Math.max(amount || 0, ...a); } } }
       if (!amount) { const all = lines.flatMap(amt); if (all.length) amount = Math.max(...all); }
       let date = null;
@@ -617,10 +644,23 @@
         const iso = text.match(/(20\d{2})-(\d{2})-(\d{2})/);
         if (iso) date = iso[0];
       }
+      if (!date) {
+        const mi = { jan: 1, feb: 2, mrt: 3, maa: 3, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, dec: 12 };
+        const mm = text.match(/(\d{1,2})\s+(jan|feb|mrt|maa|mar|apr|mei|may|jun|jul|aug|sep|okt|oct|nov|dec)[a-z]*\.?\s+(20\d{2})/i);
+        if (mm) date = `${mm[3]}-${String(mi[mm[2].toLowerCase()]).padStart(2, '0')}-${String(mm[1]).padStart(2, '0')}`;
+      }
       if (date && date > today()) date = null;
-      const vendorLine = lines.find((l) => /[a-zA-Z]{3,}/.test(l) && !/bon|kassa|receipt|welkom|welcome|datum|date|tel|www|btw/i.test(l));
+      // soort kosten herkennen aan de tekst
+      let account = null, hint = null;
+      if (/hotel|booking\.com|airbnb|hostel|accommodat|overnachting|resort|check-?in/i.test(text)) { account = '4010'; hint = 'Overnachting'; }
+      else if (/klm|transavia|ryanair|easyjet|lufthansa|emirates|qatar|airways|airlines|vlucht|flight|boarding|e-?ticket/i.test(text)) { account = '4000'; hint = 'Vlucht'; }
+      else if (/\bns\b|ov-?chipkaart|uber|bolt|taxi|shell|esso|bp\b|tankstation|parkeren|parking/i.test(text)) { account = '4000'; hint = 'Reiskosten'; }
+      else if (/toernooi|tournament|entry fee|itf|atp|knltb inschrijving/i.test(text)) { account = '4020'; hint = 'Toernooi-inschrijving'; }
+      else if (/racket|snaren|strings|bespann|tennis(?!les)|wilson|babolat|head|yonex|decathlon/i.test(text)) { account = '4030'; }
+      else if (/fysio|physio|massage/i.test(text)) { account = '4050'; hint = 'Fysio'; }
+      const vendorLine = lines.find((l) => /[a-zA-Z]{3,}/.test(l) && !/\b(bon|kassabon|kassa|receipt|welkom|welcome|datum|date|tel|telefoon|phone|www|btw|vat|invoice|factuur|nota|guest|gast|page|pagina)\b/i.test(l) && !/^[\d\s.,:\/-]+$/.test(l));
       const vendor = vendorLine ? vendorLine.replace(/[^\p{L}\p{N}&.' -]/gu, '').trim().slice(0, 60) : null;
-      return { amount, date, vendor };
+      return { amount, date, vendor, account, hint };
     }
     async function bkSaveTrans() {
       const msg = document.getElementById('txMsg');
@@ -693,14 +733,15 @@
           <div class="field"><label>E-mail klant</label><input type="email" id="ivEmail" value="${esc(f?.klant_email || '')}" /></div>
           <div class="field"><label>Betalen binnen (dagen)</label><input type="number" id="ivTermijn" value="${f?.vervaldatum ? Math.max(0, Math.round((Date.parse(f.vervaldatum) - Date.parse(f.datum)) / 864e5)) : (S.settings.betaaltermijn || 14)}" /></div>
         </div>
-        <span class="muted" style="font-size:12px;display:block;margin-bottom:6px;">Regels <span style="color:#555;">· omschrijving, aantal, prijs</span></span>
+        <div class="field"><label>Btw-tarief</label><select id="ivBtw" onchange="bkInvTotal()">${[[0, '0% · vrijgesteld (KOR)'], [9, '9%'], [21, '21%']].map(([v, l]) => `<option value="${v}"${Number(f?.btw_pct ?? 0) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+        <span class="muted" style="font-size:12px;display:block;margin-bottom:6px;">Regels <span style="color:#555;" id="ivLineHint">· omschrijving, aantal, prijs</span></span>
         <div id="ivLines"></div>
         <button class="bk-btn" style="margin-bottom:14px;" onclick="bkInvAddLine()">+ Regel</button>
         <div class="bk-grid2">
           <div class="field"><label>Grootboekrekening</label><select id="ivAcc">${accOptions('inkomst', f?.grootboek || '8000')}</select></div>
           <div class="field"><label>Activiteit</label><select id="ivAct">${Object.entries(ACTS).map(([k, v]) => `<option value="${k}"${(f?.activiteit || 'coaching') === k ? ' selected' : ''}>${v.nl}</option>`).join('')}</select></div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0 14px;font-size:15px;"><span class="muted">Totaal</span><b id="ivTotal">€ 0,00</b></div>
+        <div id="ivTotals" style="margin:4px 0 14px;font-size:13px;"></div>
         <button class="bk-btn acc" style="width:100%;padding:13px;font-size:14px;" id="ivSave" onclick="bkSaveInvoice()">Opslaan en bekijken</button>
         <p id="ivMsg"></p>`);
       bkInvLines();
@@ -724,7 +765,19 @@
     }
     function bkInvAddLine() { INV.regels.push({ oms: '', sub: '', aantal: 1, prijs: '' }); bkInvLines(); }
     function lineTotal(r) { const a = parseAmount(r.aantal), p = parseAmount(r.prijs); return isNaN(a) || isNaN(p) ? 0 : Math.round(a * p * 100) / 100; }
-    function bkInvTotal() { document.getElementById('ivTotal').textContent = money(INV.regels.reduce((s, r) => s + lineTotal(r), 0)); }
+    function invCalc(regels, pct) {
+      const sub = Math.round(regels.reduce((s, r) => s + lineTotal(r), 0) * 100) / 100;
+      const btw = Math.round(sub * pct) / 100;
+      return { sub, btw, tot: Math.round((sub + btw) * 100) / 100 };
+    }
+    function bkInvTotal() {
+      const pct = Number(document.getElementById('ivBtw').value) || 0;
+      const c = invCalc(INV.regels, pct);
+      document.getElementById('ivLineHint').textContent = pct ? '· omschrijving, aantal, prijs excl. btw' : '· omschrijving, aantal, prijs';
+      const row = (l, v, b) => `<div style="display:flex;justify-content:space-between;padding:3px 0;${b ? 'font-size:15px;font-weight:800;border-top:1px solid #262626;margin-top:4px;padding-top:7px;' : 'color:#999;'}"><span>${l}</span><span>${money(v)}</span></div>`;
+      document.getElementById('ivTotals').innerHTML = row('Subtotaal', c.sub) + row(`Btw ${pct}%`, c.btw) + row('Totaal', c.tot, true)
+        + (pct && /kleineondernemers|KOR/i.test((S.settings && S.settings.btw_tekst) || '') ? '<p style="color:#ffb347;font-size:11.5px;margin-top:6px;line-height:1.4;">Let op: met de KOR mag je geen btw rekenen. Gebruik alleen een btw-tarief als je niet (meer) onder de KOR valt.</p>' : '');
+    }
     async function bkSaveInvoice() {
       const msg = document.getElementById('ivMsg');
       const nummer = document.getElementById('ivNr').value.trim();
@@ -737,7 +790,7 @@
       const row = {
         nummer, datum, vervaldatum: addDays(datum, parseInt(document.getElementById('ivTermijn').value, 10) || 0),
         klant_naam: klant, klant_adres: document.getElementById('ivAdres').value.trim() || null, klant_email: document.getElementById('ivEmail').value.trim() || null,
-        regels, totaal: Math.round(regels.reduce((s, r) => s + r.aantal * r.prijs, 0) * 100) / 100,
+        regels, btw_pct: Number(document.getElementById('ivBtw').value) || 0, totaal: invCalc(regels, Number(document.getElementById('ivBtw').value) || 0).tot,
         grootboek: document.getElementById('ivAcc').value, activiteit: document.getElementById('ivAct').value,
       };
       const btn = document.getElementById('ivSave'); btn.disabled = true;
@@ -750,7 +803,7 @@
     function invoiceHtml(f) {
       const s = S.settings || {};
       const lines = (f.regels || []).map((r) => `<tr><td><strong>${esc(r.oms)}</strong>${r.sub ? `<br><span style="color:#6b7280;font-size:12px;">${esc(r.sub)}</span>` : ''}</td><td class="num">${esc(String(r.aantal).replace('.', ','))}</td><td class="num">${money(r.prijs)}</td><td class="num">${money(r.aantal * r.prijs)}</td></tr>`).join('');
-      const fromLines = [s.naam, s.adres, s.postcode_plaats, s.email, s.telefoon, s.kvk ? 'KvK: ' + s.kvk : ''].filter(Boolean).map(esc).join('<br>');
+      const fromLines = [s.naam, s.adres, s.postcode_plaats, s.email, s.telefoon, s.kvk ? 'KvK: ' + s.kvk : '', invPct(f) && s.btw_nummer ? 'Btw: ' + s.btw_nummer : ''].filter(Boolean).map(esc).join('<br>');
       return `<div class="inv">
         <div class="top"><div class="logo" role="img" aria-label="${esc(s.bedrijfsnaam || '')}"></div>
           <div><h1>FACTUUR</h1><table class="meta">
@@ -765,11 +818,11 @@
         </div>
         <table class="items"><thead><tr><th>Omschrijving</th><th class="num">Aantal</th><th class="num">Prijs</th><th class="num">Bedrag</th></tr></thead><tbody>${lines}</tbody></table>
         <table class="totals">
-          <tr><td>Subtotaal</td><td class="num">${money(f.totaal)}</td></tr>
-          <tr><td>Btw</td><td class="num">${money(0)}</td></tr>
+          <tr><td>Subtotaal</td><td class="num">${money(invExcl(f))}</td></tr>
+          <tr><td>Btw ${String(invPct(f)).replace('.', ',')}%</td><td class="num">${money(Number(f.totaal) - invExcl(f))}</td></tr>
           <tr class="grand"><td>Totaal</td><td class="num">${money(f.totaal)}</td></tr>
         </table>
-        ${s.btw_tekst ? `<div class="vat">${esc(s.btw_tekst)}</div>` : ''}
+        ${s.btw_tekst && !invPct(f) ? `<div class="vat">${esc(s.btw_tekst)}</div>` : ''}
         <div class="pay"><div class="label" style="margin-bottom:8px;">Betaling</div>
           <p>Graag het totaalbedrag van <strong>${money(f.totaal)}</strong>${f.vervaldatum ? ` vóór <strong>${fmtDate(f.vervaldatum, true)}</strong>` : ''} overmaken naar:</p>
           <p>IBAN <strong>${esc(s.iban || '')}</strong>${s.iban_naam ? ` t.n.v. <strong>${esc(s.iban_naam)}</strong>` : ''}</p>
