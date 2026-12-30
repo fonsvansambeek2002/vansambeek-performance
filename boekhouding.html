@@ -193,10 +193,10 @@
     function parseRate(v) { const n = parseFloat(String(v || '').replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : NaN; }
     function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
     function addDays(key, n) { const [y, m, d] = key.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return t.toISOString().slice(0, 10); }
-    function fmtDate(key, long) {
+    function fmtDate(key, long, lang) {
       if (!key) return '';
       const [y, m, d] = key.split('-').map(Number);
-      return long ? new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${d} ${MONTHS[m - 1]} ${y}`;
+      return long ? new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(lang === 'en' ? 'en-GB' : 'nl-NL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${d} ${MONTHS[m - 1]} ${y}`;
     }
     function accounts() { return [...BASE_ACCOUNTS, ...((S.settings && S.settings.extra_rekeningen) || [])].sort((a, b) => a.code.localeCompare(b.code)); }
     function account(code) { return accounts().find((a) => a.code === code) || { code, naam: 'Onbekende rekening', soort: 'kosten', act: 'algemeen' }; }
@@ -993,7 +993,13 @@
     }
     function shiftMonth(text, from, to) {
       if (!text) return text;
-      const fm = MONTHS_LONG[Number(from.slice(5, 7)) - 1], tm = MONTHS_LONG[Number(to.slice(5, 7)) - 1];
+      const EN_M = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+      const mi = Number(from.slice(5, 7)) - 1, ti = Number(to.slice(5, 7)) - 1;
+      if (new RegExp(EN_M[mi], 'i').test(text) && !new RegExp(MONTHS_LONG[mi], 'i').test(text)) {
+        const fm = EN_M[mi], tm = EN_M[ti];
+        return text.replace(new RegExp('(' + fm + ')(\\s+' + from.slice(0, 4) + ')?', 'gi'), (all, name, yr) => (name[0] === name[0].toUpperCase() ? tm[0].toUpperCase() + tm.slice(1) : tm) + (yr ? ' ' + to.slice(0, 4) : ''));
+      }
+      const fm = MONTHS_LONG[mi], tm = MONTHS_LONG[ti];
       return text.replace(new RegExp('(' + fm + ')(\\s+' + from.slice(0, 4) + ')?', 'gi'), (all, name, yr) => (name[0] === name[0].toUpperCase() ? tm[0].toUpperCase() + tm.slice(1) : tm) + (yr ? ' ' + to.slice(0, 4) : ''));
     }
     async function bkRunRepeats() {
@@ -1007,6 +1013,7 @@
           btw_pct: src.btw_pct, totaal: src.totaal, grootboek: src.grootboek, activiteit: src.activiteit,
           herhaal_bron: src.id, herhaal_maand: key,
         };
+        if (src.taal) row.taal = src.taal;
         const res = await supabaseClient.from('boek_facturen').insert(row).select().single();
         if (res.error) break;
         S.facturen.unshift(res.data); n++;
@@ -1055,6 +1062,7 @@
           <div class="field"><label>Betalen binnen (dagen)</label><input type="number" id="ivTermijn" value="${f?.vervaldatum ? Math.max(0, Math.round((Date.parse(f.vervaldatum) - Date.parse(f.datum)) / 864e5)) : (S.settings.betaaltermijn || 14)}" /></div>
         </div>
         </div>
+        <div class="field"><label>Taal van de factuur</label><div class="bk-chips" id="ivTaal" data-v="${f?.taal === 'en' ? 'en' : 'nl'}">${[['nl', '🇳🇱 Nederlands'], ['en', '🇬🇧 English']].map(([k, l]) => `<button type="button" class="bk-chip${(f?.taal === 'en' ? 'en' : 'nl') === k ? ' active' : ''}" onclick="bkInvLang('${k}')">${l}</button>`).join('')}</div></div>
         <div class="field"><label>Btw-tarief</label><select id="ivBtw" onchange="bkInvTotal()">${[[0, '0% · vrijgesteld (KOR)'], [9, '9%'], [21, '21%']].map(([v, l]) => `<option value="${v}"${Number(f?.btw_pct ?? 0) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <span class="muted" style="font-size:12px;display:block;margin-bottom:6px;">Regels <span style="color:#555;" id="ivLineHint">· omschrijving, aantal, prijs</span></span>
         <div id="ivLines"></div>
@@ -1077,6 +1085,10 @@
         <button class="bk-btn acc" style="width:100%;padding:13px;font-size:14px;" id="ivSave" onclick="bkSaveInvoice()">Opslaan en bekijken</button>
         <p id="ivMsg"></p>`);
       bkInvLines();
+    }
+    function bkInvLang(k) {
+      const box = document.getElementById('ivTaal'); box.dataset.v = k;
+      box.querySelectorAll('.bk-chip').forEach((c, i) => c.classList.toggle('active', (i === 1) === (k === 'en')));
     }
     function bkInvPlayer(name) {
       const prev = S.facturen.find((x) => x.speler_naam && x.speler_naam.toLowerCase() === name.trim().toLowerCase());
@@ -1134,6 +1146,9 @@
         regels, btw_pct: Number(document.getElementById('ivBtw').value) || 0, totaal: invCalc(regels, Number(document.getElementById('ivBtw').value) || 0).tot,
         grootboek: document.getElementById('ivAcc').value, activiteit: document.getElementById('ivAct').value,
       };
+      const taal = document.getElementById('ivTaal').dataset.v;
+      const prevInv = INV.id ? S.facturen.find((x) => x.id === INV.id) : null;
+      if (taal === 'en' || (prevInv && prevInv.taal)) row.taal = taal;
       const rep = document.getElementById('ivRep').checked;
       const cur = INV.id ? S.facturen.find((x) => x.id === INV.id) : null;
       if (rep || (cur && cur.herhaal_maandelijks)) {
@@ -1148,32 +1163,40 @@
       bkViewInvoice(res.data.id);
     }
 
+    const INV_L = {
+      nl: { en: false, title: 'FACTUUR', nr: 'Factuurnummer', date: 'Factuurdatum', due: 'Vervaldatum', to: 'Factuur aan', player: 'Speler', from: 'Van', desc: 'Omschrijving', qty: 'Aantal', price: 'Prijs', amount: 'Bedrag', sub: 'Subtotaal', vat: 'Btw', total: 'Totaal', pay: 'Betaling', file: 'Factuur' },
+      en: { en: true, title: 'INVOICE', nr: 'Invoice number', date: 'Invoice date', due: 'Due date', to: 'Bill to', player: 'Player', from: 'From', desc: 'Description', qty: 'Qty', price: 'Price', amount: 'Amount', sub: 'Subtotal', vat: 'VAT', total: 'Total', pay: 'Payment', file: 'Invoice' },
+    };
+    function invLang(f) { return INV_L[f && f.taal === 'en' ? 'en' : 'nl']; }
+    const eurEn = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+    function moneyL(n, f) { return f && f.taal === 'en' ? eurEn.format(Number(n) || 0) : money(n); }
     function invoiceHtml(f) {
       const s = S.settings || {};
-      const lines = (f.regels || []).map((r) => `<tr><td><strong>${esc(r.oms)}</strong>${r.sub ? `<br><span style="color:#6b7280;font-size:12px;">${esc(r.sub)}</span>` : ''}</td><td class="num">${esc(String(r.aantal).replace('.', ','))}</td><td class="num">${money(r.prijs)}</td><td class="num">${money(r.aantal * r.prijs)}</td></tr>`).join('');
-      const fromLines = [s.naam, s.adres, s.postcode_plaats, s.email, s.telefoon, s.kvk ? 'KvK: ' + s.kvk : '', invPct(f) && s.btw_nummer ? 'Btw: ' + s.btw_nummer : ''].filter(Boolean).map(esc).join('<br>');
+      const L = invLang(f), en = L.en, m = (v) => moneyL(v, f), dt = (k) => fmtDate(k, true, en ? 'en' : 'nl');
+      const lines = (f.regels || []).map((r) => `<tr><td><strong>${esc(r.oms)}</strong>${r.sub ? `<br><span style="color:#6b7280;font-size:12px;">${esc(r.sub)}</span>` : ''}</td><td class="num">${esc(en ? String(r.aantal) : String(r.aantal).replace('.', ','))}</td><td class="num">${m(r.prijs)}</td><td class="num">${m(r.aantal * r.prijs)}</td></tr>`).join('');
+      const fromLines = [s.naam, s.adres, s.postcode_plaats, s.email, s.telefoon, s.kvk ? (en ? 'Chamber of Commerce: ' : 'KvK: ') + s.kvk : '', invPct(f) && s.btw_nummer ? (en ? 'VAT: ' : 'Btw: ') + s.btw_nummer : ''].filter(Boolean).map(esc).join('<br>');
       return `<div class="inv">
         <div class="top"><div class="logo" role="img" aria-label="${esc(s.bedrijfsnaam || '')}"></div>
-          <div><h1>FACTUUR</h1><table class="meta">
-            <tr><td>Factuurnummer</td><td><strong>${esc(f.nummer)}</strong></td></tr>
-            <tr><td>Factuurdatum</td><td>${fmtDate(f.datum, true)}</td></tr>
-            ${f.vervaldatum ? `<tr><td>Vervaldatum</td><td>${fmtDate(f.vervaldatum, true)}</td></tr>` : ''}
+          <div><h1>${L.title}</h1><table class="meta">
+            <tr><td>${L.nr}</td><td><strong>${esc(f.nummer)}</strong></td></tr>
+            <tr><td>${L.date}</td><td>${dt(f.datum)}</td></tr>
+            ${f.vervaldatum ? `<tr><td>${L.due}</td><td>${dt(f.vervaldatum)}</td></tr>` : ''}
           </table></div></div>
         <div class="bar"></div>
         <div class="parties">
-          <div class="col"><div class="label">Factuur aan</div><strong>${esc(f.klant_naam)}</strong>${f.klant_adres ? '<br>' + esc(f.klant_adres).replace(/\n/g, '<br>') : ''}${f.speler_naam && f.speler_naam !== f.klant_naam ? `<div style="margin-top:10px;"><span class="label" style="display:inline;margin:0 6px 0 0;">Speler</span>${esc(f.speler_naam)}</div>` : ''}</div>
-          <div class="col right"><div class="label">Van</div><strong>${esc(s.bedrijfsnaam || '')}</strong><br>${fromLines}</div>
+          <div class="col"><div class="label">${L.to}</div><strong>${esc(f.klant_naam)}</strong>${f.klant_adres ? '<br>' + esc(f.klant_adres).replace(/\n/g, '<br>') : ''}${f.speler_naam && f.speler_naam !== f.klant_naam ? `<div style="margin-top:10px;"><span class="label" style="display:inline;margin:0 6px 0 0;">${L.player}</span>${esc(f.speler_naam)}</div>` : ''}</div>
+          <div class="col right"><div class="label">${L.from}</div><strong>${esc(s.bedrijfsnaam || '')}</strong><br>${fromLines}</div>
         </div>
-        <table class="items"><thead><tr><th>Omschrijving</th><th class="num">Aantal</th><th class="num">Prijs</th><th class="num">Bedrag</th></tr></thead><tbody>${lines}</tbody></table>
+        <table class="items"><thead><tr><th>${L.desc}</th><th class="num">${L.qty}</th><th class="num">${L.price}</th><th class="num">${L.amount}</th></tr></thead><tbody>${lines}</tbody></table>
         <table class="totals">
-          <tr><td>Subtotaal</td><td class="num">${money(invExcl(f))}</td></tr>
-          <tr><td>Btw ${String(invPct(f)).replace('.', ',')}%</td><td class="num">${money(Number(f.totaal) - invExcl(f))}</td></tr>
-          <tr class="grand"><td>Totaal</td><td class="num">${money(f.totaal)}</td></tr>
+          <tr><td>${L.sub}</td><td class="num">${m(invExcl(f))}</td></tr>
+          <tr><td>${L.vat} ${en ? invPct(f) : String(invPct(f)).replace('.', ',')}%</td><td class="num">${m(Number(f.totaal) - invExcl(f))}</td></tr>
+          <tr class="grand"><td>${L.total}</td><td class="num">${m(f.totaal)}</td></tr>
         </table>
-        ${s.btw_tekst && !invPct(f) ? `<div class="vat">${esc(s.btw_tekst)}</div>` : ''}
-        <div class="pay"><div class="label" style="margin-bottom:8px;">Betaling</div>
-          <p>Graag het totaalbedrag van <strong>${money(f.totaal)}</strong>${f.vervaldatum ? ` vóór <strong>${fmtDate(f.vervaldatum, true)}</strong>` : ''} overmaken naar:</p>
-          <p>IBAN <strong>${esc(s.iban || '')}</strong>${s.iban_naam ? ` t.n.v. <strong>${esc(s.iban_naam)}</strong>` : ''}</p>
+        ${s.btw_tekst && !invPct(f) ? `<div class="vat">${esc(en && /kleineondernemers|KOR/i.test(s.btw_tekst) ? 'VAT exempt under the Dutch small business scheme (KOR).' : s.btw_tekst)}</div>` : ''}
+        <div class="pay"><div class="label" style="margin-bottom:8px;">${L.pay}</div>
+          <p>${en ? `Please transfer the total amount of <strong>${m(f.totaal)}</strong>${f.vervaldatum ? ` before <strong>${dt(f.vervaldatum)}</strong>` : ''} to:` : `Graag het totaalbedrag van <strong>${m(f.totaal)}</strong>${f.vervaldatum ? ` vóór <strong>${dt(f.vervaldatum)}</strong>` : ''} overmaken naar:`}</p>
+          <p>IBAN <strong>${esc(s.iban || '')}</strong>${s.iban_naam ? `${en ? ' · account name' : ' t.n.v.'} <strong>${esc(s.iban_naam)}</strong>` : ''}</p>
         </div>
         <div class="footer"><span>${esc(s.bedrijfsnaam || '')} · <span style="color:#5fa83a;">The Road to Growth</span></span><span>vansambeek-performance.nl</span></div>
       </div>`;
@@ -1206,7 +1229,7 @@
       const blob = await html2pdf().set({ margin: 0, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'px', format: [794, 1123], orientation: 'portrait', hotfixes: ['px_scaling'] } }).from(holder.firstElementChild).outputPdf('blob');
       holder.innerHTML = '';
       const safe = f.klant_naam.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      return new File([blob], `Factuur-${f.nummer}-${safe}.pdf`, { type: 'application/pdf' });
+      return new File([blob], `${invLang(f).file}-${f.nummer}-${safe}.pdf`, { type: 'application/pdf' });
     }
     function saveFile(file) {
       const a = document.createElement('a');
@@ -1224,8 +1247,11 @@
       const f = S.facturen.find((x) => x.id === id);
       const s = S.settings || {};
       const btn = document.getElementById('ivSend'); btn.disabled = true; btn.textContent = 'PDF maken…';
-      const subject = `Factuur ${f.nummer} – ${s.bedrijfsnaam || ''}`.trim();
-      const body = `Beste ${f.klant_naam.split(' ')[0]},\n\nIn de bijlage vind je factuur ${f.nummer} van ${money(f.totaal)}${f.speler_naam && f.speler_naam !== f.klant_naam ? ` voor de coaching van ${f.speler_naam.split(' ')[0]}` : ''}${f.vervaldatum ? `, te betalen vóór ${fmtDate(f.vervaldatum, true)}` : ''}.\n\nGraag overmaken naar ${s.iban || ''}${s.iban_naam ? ' t.n.v. ' + s.iban_naam : ''}.\n\nMet sportieve groet,\n${s.naam || ''}\n${s.bedrijfsnaam || ''}`;
+      const en = f.taal === 'en', fn = (x) => (x || '').split(' ')[0];
+      const subject = `${en ? 'Invoice' : 'Factuur'} ${f.nummer} – ${s.bedrijfsnaam || ''}`.trim();
+      const body = en
+        ? `Dear ${fn(f.klant_naam)},\n\nPlease find attached invoice ${f.nummer} for ${moneyL(f.totaal, f)}${f.speler_naam && f.speler_naam !== f.klant_naam ? ` for ${fn(f.speler_naam)}'s coaching` : ''}${f.vervaldatum ? `, due by ${fmtDate(f.vervaldatum, true, 'en')}` : ''}.\n\nPlease transfer the amount to IBAN ${s.iban || ''}${s.iban_naam ? ' (account name: ' + s.iban_naam + ')' : ''}.\n\nKind regards,\n${s.naam || ''}\n${s.bedrijfsnaam || ''}`
+        : `Beste ${f.klant_naam.split(' ')[0]},\n\nIn de bijlage vind je factuur ${f.nummer} van ${money(f.totaal)}${f.speler_naam && f.speler_naam !== f.klant_naam ? ` voor de coaching van ${f.speler_naam.split(' ')[0]}` : ''}${f.vervaldatum ? `, te betalen vóór ${fmtDate(f.vervaldatum, true)}` : ''}.\n\nGraag overmaken naar ${s.iban || ''}${s.iban_naam ? ' t.n.v. ' + s.iban_naam : ''}.\n\nMet sportieve groet,\n${s.naam || ''}\n${s.bedrijfsnaam || ''}`;
       let sent = false;
       try {
         const file = await invoicePdf(f);
