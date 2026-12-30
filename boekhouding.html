@@ -219,6 +219,7 @@
         gate.innerHTML = `<div style="font-weight:700;color:#EEE;">De boekhouding kon niet geladen worden</div><div style="max-width:420px;">${esc(err)}</div><div style="font-size:12px;">Is de SQL voor de boekhouding al uitgevoerd in Supabase?</div>`;
         return;
       }
+      try { S.repMade = await bkRunRepeats(); } catch (e) { S.repMade = 0; }
       gate.classList.add('hidden');
       document.getElementById('bkApp').classList.remove('hidden');
       ['bkScanInput', 'bkUpInput'].forEach((id) => document.getElementById(id).addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) bkOpenTrans('uitgave', null, f); }));
@@ -309,6 +310,7 @@
       const korPct = Math.min(100, (t.omzet / KOR_GRENS) * 100);
 
       return `
+        ${repBanner()}
         <div class="bk-kpis">
           <div class="bk-kpi"><div class="l">Omzet ${S.year}</div><div class="v pos">${money(t.omzet)}</div><div class="s">excl. btw · facturen + inkomsten</div></div>
           <div class="bk-kpi"><div class="l">Kosten ${S.year}</div><div class="v neg">${money(t.kosten)}</div><div class="s">${list.filter((p) => p.soort === 'uitgave').length} boekingen</div></div>
@@ -492,6 +494,7 @@
         [`Betaald in ${S.year}`, list.filter((f) => f.status === 'betaald' && (f.betaald_op || f.datum).slice(0, 4) === y)],
       ];
       return `
+        ${repBanner()}
         <button class="bk-btn acc" style="width:100%;padding:13px;font-size:14px;" onclick="bkEditInvoice()">+ Nieuwe factuur</button>
         ${groups.map(([title, fs]) => fs.length ? `<div class="bk-h">${title}<span class="sp"></span><span style="letter-spacing:0;">${money(fs.reduce((s, f) => s + Number(f.totaal), 0))}</span></div><div class="bk-card">${fs.map(invRow).join('')}</div>` : '').join('')}
         ${list.length ? '' : '<div class="bk-empty" style="margin-top:20px;">Nog geen facturen. Maak je eerste factuur met de knop hierboven.</div>'}`;
@@ -970,6 +973,61 @@
 
     // ── facturen ──────────────────────────────────────────
     let INV = null;
+    // ── maandelijks terugkerende facturen ─────────────────
+    const pad2 = (n) => String(n).padStart(2, '0');
+    function repDue() {
+      const out = [], now = today();
+      S.facturen.filter((f) => f.herhaal_maandelijks).forEach((src) => {
+        const dag = src.herhaal_dag || Number(src.datum.slice(8, 10));
+        const kids = S.facturen.filter((f) => f.herhaal_bron === src.id).map((f) => f.herhaal_maand).sort();
+        const start = kids.length ? kids[kids.length - 1] : src.datum.slice(0, 7);
+        let y = +start.slice(0, 4), m = +start.slice(5, 7);
+        for (let i = 0; i < 36; i++) {
+          m++; if (m > 12) { m = 1; y++; }
+          const d = `${y}-${pad2(m)}-${pad2(Math.min(dag, new Date(y, m, 0).getDate()))}`;
+          if (d > now || (src.herhaal_tot && d > src.herhaal_tot)) break;
+          out.push({ src, key: `${y}-${pad2(m)}`, d });
+        }
+      });
+      return out.sort((a, b) => a.d.localeCompare(b.d));
+    }
+    function shiftMonth(text, from, to) {
+      if (!text) return text;
+      const fm = MONTHS_LONG[Number(from.slice(5, 7)) - 1], tm = MONTHS_LONG[Number(to.slice(5, 7)) - 1];
+      return text.replace(new RegExp('(' + fm + ')(\\s+' + from.slice(0, 4) + ')?', 'gi'), (all, name, yr) => (name[0] === name[0].toUpperCase() ? tm[0].toUpperCase() + tm.slice(1) : tm) + (yr ? ' ' + to.slice(0, 4) : ''));
+    }
+    async function bkRunRepeats() {
+      let n = 0;
+      for (const { src, key, d } of repDue()) {
+        const term = src.vervaldatum ? Math.max(0, Math.round((Date.parse(src.vervaldatum) - Date.parse(src.datum)) / 864e5)) : (S.settings?.betaaltermijn || 14);
+        const row = {
+          nummer: nextNumber(d), datum: d, vervaldatum: addDays(d, term), status: 'concept',
+          speler_naam: src.speler_naam, klant_naam: src.klant_naam, klant_adres: src.klant_adres, klant_email: src.klant_email,
+          regels: (src.regels || []).map((r) => ({ ...r, oms: shiftMonth(r.oms, src.datum, d), sub: shiftMonth(r.sub || '', src.datum, d) })),
+          btw_pct: src.btw_pct, totaal: src.totaal, grootboek: src.grootboek, activiteit: src.activiteit,
+          herhaal_bron: src.id, herhaal_maand: key,
+        };
+        const res = await supabaseClient.from('boek_facturen').insert(row).select().single();
+        if (res.error) break;
+        S.facturen.unshift(res.data); n++;
+      }
+      if (n) S.facturen.sort((a, b) => b.datum.localeCompare(a.datum) || b.nummer.localeCompare(a.nummer));
+      return n;
+    }
+    function repBanner() {
+      const ready = S.facturen.filter((f) => f.herhaal_bron && f.status === 'concept');
+      if (!ready.length) return '';
+      return `<div class="bk-card" style="border-color:#C8F13566;background:#C8F1350b;">
+        <div style="font-weight:800;margin-bottom:2px;">🔁 ${ready.length} ${ready.length === 1 ? 'factuur staat' : 'facturen staan'} klaar om te versturen</div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px;">Maandelijks automatisch klaargezet. Tik erop en daarna op Versturen.</div>
+        ${ready.map(invRow).join('')}
+      </div>`;
+    }
+    async function bkStopRepeat(id) {
+      if (!confirm('Deze factuur niet meer elke maand klaarzetten?')) return;
+      await supabaseClient.from('boek_facturen').update({ herhaal_maandelijks: false }).eq('id', id);
+      await bkReload(); bkViewInvoice(id);
+    }
     function nextNumber(dateKey) {
       const y = dateKey.slice(0, 4);
       const nums = S.facturen.filter((f) => f.nummer.startsWith(y + '-')).map((f) => parseInt(f.nummer.slice(5), 10)).filter((n) => !isNaN(n));
@@ -1004,6 +1062,16 @@
         <div class="bk-grid2">
           <div class="field"><label>Grootboekrekening</label><select id="ivAcc">${accOptions('inkomst', f?.grootboek || '8000')}</select></div>
           <div class="field"><label>Activiteit</label><select id="ivAct">${Object.entries(ACTS).map(([k, v]) => `<option value="${k}"${(f?.activiteit || 'coaching') === k ? ' selected' : ''}>${v.nl}</option>`).join('')}</select></div>
+        </div>
+        <div style="border:1px solid #262626;border-radius:12px;padding:12px;margin:4px 0 12px;">
+          <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer;"><input type="checkbox" id="ivRep" ${f?.herhaal_maandelijks ? 'checked' : ''} onchange="document.getElementById('ivRepBox').classList.toggle('hidden', !this.checked)" style="width:18px;height:18px;accent-color:#C8F135;"> 🔁 Elke maand opnieuw</label>
+          <div id="ivRepBox" class="${f?.herhaal_maandelijks ? '' : 'hidden'}" style="margin-top:10px;">
+            <div class="bk-grid2">
+              <div class="field"><label>Op dag van de maand</label><input type="number" min="1" max="31" id="ivRepDag" value="${f?.herhaal_dag || Number(d.slice(8, 10))}" /></div>
+              <div class="field"><label>Tot en met <span style="color:#555;">· leeg = doorlopend</span></label><input type="date" id="ivRepTot" value="${f?.herhaal_tot || ''}" /></div>
+            </div>
+            <p class="muted" style="font-size:11.5px;margin:0;">Elke maand zet de boekhouding een kopie klaar met een nieuw nummer en datum. Staat er een maand in de omschrijving (bijv. "januari"), dan past die zich aan. Jij tikt alleen nog op Versturen.</p>
+          </div>
         </div>
         <div id="ivTotals" style="margin:4px 0 14px;font-size:13px;"></div>
         <button class="bk-btn acc" style="width:100%;padding:13px;font-size:14px;" id="ivSave" onclick="bkSaveInvoice()">Opslaan en bekijken</button>
@@ -1066,6 +1134,13 @@
         regels, btw_pct: Number(document.getElementById('ivBtw').value) || 0, totaal: invCalc(regels, Number(document.getElementById('ivBtw').value) || 0).tot,
         grootboek: document.getElementById('ivAcc').value, activiteit: document.getElementById('ivAct').value,
       };
+      const rep = document.getElementById('ivRep').checked;
+      const cur = INV.id ? S.facturen.find((x) => x.id === INV.id) : null;
+      if (rep || (cur && cur.herhaal_maandelijks)) {
+        row.herhaal_maandelijks = rep;
+        row.herhaal_dag = Math.min(31, Math.max(1, parseInt(document.getElementById('ivRepDag').value, 10) || Number(datum.slice(8, 10))));
+        row.herhaal_tot = document.getElementById('ivRepTot').value || null;
+      }
       const btn = document.getElementById('ivSave'); btn.disabled = true;
       const res = INV.id ? await supabaseClient.from('boek_facturen').update(row).eq('id', INV.id).select().single() : await supabaseClient.from('boek_facturen').insert(row).select().single();
       if (res.error) { btn.disabled = false; return flash(msg, 'Opslaan mislukt: ' + res.error.message); }
@@ -1110,6 +1185,7 @@
       const scale = Math.min(1, (Math.min(window.innerWidth, 640) - 54) / 794);
       sheet(`Factuur ${esc(f.nummer)}`, `
         <div style="display:flex;align-items:center;gap:8px;margin:-6px 0 12px;">${invStatus(f)}<span class="muted" style="font-size:12px;">${f.status === 'betaald' ? 'Betaald op ' + fmtDate(f.betaald_op) : f.verzonden_op ? 'Verzonden op ' + fmtDate(f.verzonden_op) : 'Nog niet verzonden'}</span></div>
+        ${f.herhaal_maandelijks ? `<div style="display:flex;align-items:center;gap:10px;background:#C8F1350f;border:1px solid #C8F13544;border-radius:10px;padding:9px 12px;margin-bottom:12px;font-size:12.5px;"><span style="flex:1;">🔁 Wordt elke maand op de ${f.herhaal_dag} opnieuw klaargezet${f.herhaal_tot ? ' t/m ' + fmtDate(f.herhaal_tot) : ''}.</span><button class="bk-btn" style="padding:6px 10px;font-size:12px;" onclick="bkStopRepeat('${f.id}')">Stoppen</button></div>` : f.herhaal_bron ? `<div style="font-size:12.5px;color:#999;margin-bottom:12px;">🔁 Automatisch klaargezet voor ${MONTHS_LONG[Number(f.herhaal_maand.slice(5, 7)) - 1]} ${f.herhaal_maand.slice(0, 4)}. Controleer en verstuur.</div>` : ''}
         <div class="inv-preview"><div style="width:${794 * scale}px;height:${1123 * scale}px;overflow:hidden;"><div class="scale" style="transform:scale(${scale});">${invoiceHtml(f)}</div></div></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <button class="bk-btn acc" style="padding:12px;" id="ivSend" onclick="bkSendInvoice('${f.id}')">✉ Versturen</button>

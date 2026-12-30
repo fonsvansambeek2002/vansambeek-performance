@@ -47,6 +47,12 @@ create table if not exists boek_facturen (
   unique (owner_id, nummer)
 );
 alter table boek_facturen add column if not exists speler_naam text;
+alter table boek_facturen add column if not exists herhaal_maandelijks boolean not null default false;
+alter table boek_facturen add column if not exists herhaal_dag int;
+alter table boek_facturen add column if not exists herhaal_tot date;
+alter table boek_facturen add column if not exists herhaal_bron uuid references boek_facturen(id) on delete set null;
+alter table boek_facturen add column if not exists herhaal_maand text;
+create unique index if not exists boek_facturen_herhaal_uniek on boek_facturen(herhaal_bron, herhaal_maand) where herhaal_bron is not null;
 alter table boek_facturen add column if not exists btw_pct numeric(5,2) not null default 0;
 create index if not exists boek_facturen_owner_idx on boek_facturen (owner_id, datum);
 

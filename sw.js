@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vsp-portal-v59';
+const CACHE_NAME = 'vsp-portal-v60';
 const PRECACHE_URLS = [
   '/',
   'index.html',

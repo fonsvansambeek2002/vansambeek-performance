@@ -1329,7 +1329,7 @@
           <button class="sgn-btn active" data-klscreen="overzicht" onclick="switchKlScreen('overzicht')">Klanten</button>
           <button class="sgn-btn" data-klscreen="agenda" onclick="switchKlScreen('agenda')">Agenda</button>
           <button class="sgn-btn" data-klscreen="beheer" onclick="switchKlScreen('beheer')">Beheer</button>
-          <a class="sgn-btn" href="boekhouding.html" style="text-decoration:none;">Boekhouding</a>
+          <a class="sgn-btn" href="boekhouding.html" style="text-decoration:none;">Boekhouding<span id="bkBadge" class="hidden" style="margin-left:6px;background:#C8F135;color:#000;border-radius:999px;padding:0 7px;font-size:0.72rem;font-weight:800;"></span></a>
         </div>
         <div id="klantenContent"></div>
         <div id="agendaAdminContent" class="hidden"></div>
@@ -2136,6 +2136,26 @@
       }
     }
 
+    // telt maandelijkse facturen die klaarstaan of aan de beurt zijn (wordt in de boekhouding aangemaakt)
+    async function checkInvoiceReminders() {
+      try {
+        const { data, error } = await supabaseClient.from('boek_facturen').select('id, datum, status, herhaal_maandelijks, herhaal_dag, herhaal_tot, herhaal_bron, herhaal_maand').eq('owner_id', currentUser.id);
+        if (error || !data) return;
+        const now = new Date().toISOString().slice(0, 10);
+        let n = data.filter((f) => f.herhaal_bron && f.status === 'concept').length;
+        data.filter((f) => f.herhaal_maandelijks).forEach((src) => {
+          const kids = data.filter((f) => f.herhaal_bron === src.id).map((f) => f.herhaal_maand).sort();
+          const start = kids.length ? kids[kids.length - 1] : src.datum.slice(0, 7);
+          let y = +start.slice(0, 4), m = +start.slice(5, 7) + 1; if (m > 12) { m = 1; y++; }
+          const dag = Math.min(src.herhaal_dag || +src.datum.slice(8, 10), new Date(y, m, 0).getDate());
+          const d = y + '-' + String(m).padStart(2, '0') + '-' + String(dag).padStart(2, '0');
+          if (d <= now && (!src.herhaal_tot || d <= src.herhaal_tot)) n++;
+        });
+        const b = document.getElementById('bkBadge');
+        if (b && n) { b.textContent = n; b.classList.remove('hidden'); }
+      } catch (e) {}
+    }
+
     function showPendingScreen(name) {
       const el = document.createElement('div');
       el.style.cssText = 'min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;';
@@ -2160,6 +2180,7 @@
       if (!isAdmin && profile && profile.goedgekeurd === false) { showPendingScreen(profile.full_name); return; }
       document.getElementById('app').classList.remove('hidden');
       document.getElementById('navKlantenBtn').classList.toggle('hidden', !isAdmin);
+      if (isAdmin) checkInvoiceReminders();
 
       applyTranslations();
       setTimeout(showInstallPromptOnce, 2000);
